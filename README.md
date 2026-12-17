@@ -11,7 +11,11 @@ Run `npm test` for offline tests and `npm run build` for type checking and a pro
 
 The development server includes the railway API. Select **Use example route** or enter three station names or codes, then choose a date and **Find trains**. Choose the inbound service and a later departure. The second search uses the arrival date in Helsinki. Select **Next day** to see overnight options. Use **Change** to revise either train.
 
-Results are a timetable snapshot. The transfer gap excludes walking and boarding time. The selection stays in memory until you refresh the page. A static deployment will need the separate Node API behind `/api`.
+The scheduled gap excludes walking and boarding. The assessment subtracts your walk (initially five minutes) and one minute to board. Adjust the slider for your route. Backups use the same walk and only include later services on the selected connection date. **Use this train** changes the selection without booking a ticket.
+
+Use **Refresh times** to check both legs. Each leg shows when it was fetched. Prediction generation times are unavailable, so Fog Mode tracks how long each estimate has been observed unchanged in this session. After 90 seconds it adds a minute of caution for an aging arrival or discounts up to one minute of outgoing delay. After three minutes it withholds the margin. A failed check keeps the previous data visible. Schedule-based results are labelled projected.
+
+The selection stays in memory until you refresh the page. A static deployment will need the separate Node API behind `/api`.
 
 ## Try the simulator
 
@@ -22,7 +26,7 @@ The example starts with a seven-minute delay. The passenger has five minutes lef
 3. Select an old update. The next train is shown without claiming the passenger can reach it.
 4. Cancel the connection. A confirmed cancellation takes precedence over uncertain timing.
 
-Choose **Simulator** to use a fixed clock and illustrative times and tracks. Risk calculations for selected journeys, background alerts and AWS hosting are pending.
+Choose **Simulator** to use a fixed clock and illustrative times and tracks. Background monitoring, alerts and AWS hosting are pending.
 
 ## Railway API
 

@@ -44,3 +44,9 @@ nav [aria-pressed=true],.primary { background:#153e33; color:white }
   nav button { padding:8px; font-size:13px }
   .mark { width:30px; font-size:25px; line-height:30px }
 }
+.assessment { background:#153e33; color:#fff }
+.assessment p { color:#eff5eb; font-size:17px }
+.assessment h2 { font-size:clamp(26px,4vw,38px) }
+.timings { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:22px }
+.recheck { margin-top:20px; flex-wrap:wrap }
+.planner .backup button { margin-top:12px; padding-left:0 }

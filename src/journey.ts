@@ -10,7 +10,10 @@ const precise = new Intl.DateTimeFormat('en-GB', {...zone, hour:'2-digit', minut
 export const localDate = (ms: number) => date.format(ms)
 export const time = (ms: number) => (ms % 60000 ? precise : clock).format(ms)
 export function transfer(first: Leg, second: Leg) {
-  const seconds = Math.floor((second.departure.scheduled - first.arrival.scheduled) / 1000)
+  return duration(second.departure.scheduled - first.arrival.scheduled)
+}
+export function duration(ms: number) {
+  const seconds = Math.round(Math.abs(ms) / 1000)
   const hours = Math.floor(seconds / 3600)
   const minutes = Math.floor(seconds / 60) % 60
   return [hours && hours + ' h', minutes && minutes + ' min', seconds % 60 && seconds % 60 + ' s']

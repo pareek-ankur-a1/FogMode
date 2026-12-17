@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
+import { Assessment } from './AssessmentPanel'
+import type { Selection } from './assessment'
 import { display, localDate, name, nextDay, resolve, selectable, time, transfer, type Station, type Leg } from './journey'
 
 function useList<T>(path: string) {
   const [data, setData] = useState<T[]>()
+  const [fetchedAt, setFetchedAt] = useState(0)
   const [error, setError] = useState(false)
   const [attempt, retry] = useState(0)
   useEffect(() => {
@@ -11,13 +14,16 @@ function useList<T>(path: string) {
       if (!response.ok) throw Error()
       const body = await response.json()
       if (!Array.isArray(body.data)) throw Error()
-      if (!controller.signal.aborted) setData(body.data)
+      if (!controller.signal.aborted) {
+        setFetchedAt(body.fetchedAt)
+        setData(body.data)
+      }
     }).catch(() => { if (!controller.signal.aborted) setError(true) })
     return () => controller.abort()
   }, [path, attempt])
   const failure = error && <p role="alert">Railway data unavailable. <button type="button"
     onClick={() => { setError(false); retry(attempt + 1) }}>Try again</button></p>
-  return { data, failure }
+  return { data, failure, fetchedAt }
 }
 
 const labels = ['From', 'Change at', 'To']
@@ -86,8 +92,10 @@ export function Planner() {
 }
 
 function Picker({from,via,to,date}: Search) {
-  const [first, chooseFirst] = useState<Leg>()
-  const [second, chooseSecond] = useState<Leg>()
+  const [inbound, chooseFirst] = useState<Selection>()
+  const [outbound, chooseSecond] = useState<Selection>()
+  const first = inbound?.leg
+  const second = outbound?.leg
   const [tomorrow, changeDay] = useState(false)
   const day = first ? localDate(first.arrival.scheduled) : date
   const departureDay = tomorrow ? nextDay(day) : day
@@ -95,13 +103,10 @@ function Picker({from,via,to,date}: Search) {
     {first && <Selected leg={first} from={from} to={via} edit={()=>{
       chooseFirst(undefined); chooseSecond(undefined); changeDay(false)
     }}/>}
-    {first && second ? <>
-      <section className="backup" role="status">
-        <strong>{transfer(first,second)} scheduled transfer at {name(via)}</strong>
-        <p>Arrival track {first.arrival.plannedTrack || 'unknown'} → Departure track {second.departure.plannedTrack || 'unknown'}</p>
-      </section>
+    {first && second && inbound && outbound ? <>
       <Selected leg={second} from={via} to={to} edit={()=>chooseSecond(undefined)}/>
-      <section><p>Journey selected for review. Live monitoring and alerts are off.</p></section>
+      <Assessment first={inbound} second={outbound} station={name(via)} destination={name(to)}
+        update={(a,b)=>{chooseFirst(a); chooseSecond(b)}}/>
     </> : <section>
       <small>{first ? '02 · Connecting train' : '01 · First train'}</small>
       <h3>{name(first ? via : from)} → {name(first ? to : via)}</h3>
@@ -128,9 +133,10 @@ function Selected({leg,from,to,edit}: {leg:Leg,from:Station,to:Station,edit:()=>
   </section>
 }
 
-function Options({from,to,date,first,choose}: Omit<Search,'via'> & {first?:Leg,choose:(leg:Leg)=>void}) {
+function Options({from,to,date,first,choose}: Omit<Search,'via'> & {first?:Leg,choose:(choice:Selection)=>void}) {
   const params = new URLSearchParams({from:from.code,to:to.code,date})
-  const {data,failure} = useList<Leg>('/api/trains?' + params)
+  const path = '/api/trains?' + params
+  const {data,failure,fetchedAt} = useList<Leg>(path)
   const [limit, show] = useState(6)
   if (failure) return failure
   if (!data) return <p role="status">Finding services…</p>
@@ -138,7 +144,8 @@ function Options({from,to,date,first,choose}: Omit<Search,'via'> & {first?:Leg,c
   const available = data.filter(leg=>selectable(leg,now,first))
   if (!available.length) return <p role="status">No available direct trains. Try another date or interchange.</p>
   return <>
-    {available.slice(0,limit).map(leg=><button key={leg.id} className="choice" onClick={()=>choose(leg)}>
+    {available.slice(0,limit).map(leg=><button key={leg.id} className="choice"
+      onClick={()=>choose({leg,services:data,path,fetchedAt,observedAt:fetchedAt})}>
       <span>{leg.label}</span><strong>{schedule(leg)}</strong>
       <span>{first ? transfer(first, leg) + ' to change' :
         leg.departure.actual != null ? 'In progress' : 'Track ' + (leg.departure.plannedTrack || 'unknown')}</span>
