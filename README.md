@@ -1,11 +1,17 @@
 # Fog Mode
 
-Fog Mode checks whether a traveller has time to change trains at Tikkurila on the way from Tampere to Helsinki Airport.
+Fog Mode lets passengers pick two Finnish train services and review the scheduled transfer. A separate simulator demonstrates how delays affect the connection.
 
 ## Run locally
 
 Use Node.js 24 and npm. Run `npm ci`, then `npm run dev`. Open the local URL printed by Vite.
-Run `npm test` for the connection tests and `npm run build` for type checking and a production build.
+Run `npm test` for offline tests and `npm run build` for type checking and a production build. Stop Vite before running `npm ci` again on Windows.
+
+## Choose a journey
+
+The development server includes the railway API. Select **Use example route** or enter three station names or codes, then choose a date and **Find trains**. Choose the inbound service and a later departure. The second search uses the arrival date in Helsinki. Select **Next day** to see overnight options. Use **Change** to revise either train.
+
+Results are a timetable snapshot. The transfer gap excludes walking and boarding time. The selection stays in memory until you refresh the page. A static deployment will need the separate Node API behind `/api`.
 
 ## Try the simulator
 
@@ -16,11 +22,11 @@ The example starts with a seven-minute delay. The passenger has five minutes lef
 3. Select an old update. The next train is shown without claiming the passenger can reach it.
 4. Cancel the connection. A confirmed cancellation takes precedence over uncertain timing.
 
-The simulator uses a fixed clock and illustrative times and tracks. The railway API runs separately. Connecting it to the interface, background alerts and AWS hosting are pending.
+Choose **Simulator** to use a fixed clock and illustrative times and tracks. Risk calculations for selected journeys, background alerts and AWS hosting are pending.
 
 ## Railway API
 
-Run `npm run api` in a separate terminal with Node.js 24. Open these GET endpoints in a browser. Replace the example date and train number with values from your search.
+To test the standalone API separately, run `npm run api` with Node.js 24. Open these GET endpoints in a browser. Replace the example date and train number with values from your search.
 
 - [Passenger stations](http://127.0.0.1:3001/api/stations)
 - [Tampere to Tikkurila](http://127.0.0.1:3001/api/trains?from=TPE&to=TKL&date=2026-12-17)

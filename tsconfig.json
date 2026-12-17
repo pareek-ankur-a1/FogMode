@@ -9,5 +9,5 @@
     "strict": true,
     "skipLibCheck": true
   },
-  "include": ["src", "tests", "server"]
+  "include": ["src", "tests", "server", "vite.config.ts"]
 }

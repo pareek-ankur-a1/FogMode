@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { assess } from './connection'
+import { Planner } from './Planner'
 import './style.css'
+import './planner.css'
 
 const minute = 60000
 const six = Date.parse('2026-12-17T16:00:00Z')
@@ -16,6 +18,21 @@ const service = (offset: number) => ({
 const initial = { inbound: 7, outbound: 0, extra: 0, feed: 'Fresh', cancelled: false }
 
 function App() {
+  const [simulation, switchMode] = useState(false)
+  return <>
+    <header><div className="wrap bar">
+      <strong className="brand"><span className="mark">≋</span> Fog Mode</strong>
+      <nav aria-label="Mode">
+        <button aria-pressed={!simulation} onClick={()=>switchMode(false)}>Journey</button>
+        <button aria-pressed={simulation} onClick={()=>switchMode(true)}>Simulator</button>
+      </nav>
+    </div></header>
+    <div hidden={simulation}><Planner /></div>
+    {simulation && <Simulator />}
+  </>
+}
+
+function Simulator() {
   const [settings, set] = useState(initial)
   const { inbound, outbound, extra, feed, cancelled } = settings
   const arrival = six + inbound * minute
@@ -38,10 +55,6 @@ function App() {
   ] as const
 
   return <>
-    <header><div className="wrap bar">
-      <strong className="brand"><span className="mark">≋</span> Fog Mode</strong>
-      <span className="tag">Simulation</span>
-    </div></header>
     <main className="wrap">
       <div className="heading">
         <div><small>Thursday, 17 December</small><h1>Tampere <span>→</span> Helsinki Airport</h1></div>

@@ -1,0 +1,46 @@
+nav { display:flex; gap:4px; background:#f1f4ed; border-radius:24px; padding:4px }
+nav button { padding:8px 16px; border-radius:20px; font-size:14px }
+nav [aria-pressed=true],.primary { background:#153e33; color:white }
+.planner article { margin-top:32px }
+.planner .summary { padding:44px 36px; min-height:218px }
+.planner .summary img { max-width:420px }
+.planner .summary small { color:#deed93 }
+.planner .summary p { margin-top:12px; font-size:17px }
+.planner form { padding:32px 36px }
+.fields { display:grid; grid-template-columns:1fr 1fr 1.2fr .9fr; gap:16px; margin-bottom:24px }
+.fields label { margin:0; min-width:0; font-size:14px; font-weight:600 }
+.fields input { display:block; width:100%; min-width:0; margin-top:8px; padding:12px; border:1px solid #becdc3; border-radius:10px; background:#fafbf9; color:inherit; font:400 16px/24px "Segoe UI",sans-serif; height:50px }
+.fields input:focus { outline:2px solid #336b56 }
+.primary { padding:13px 24px; border-radius:12px }
+.primary:hover { background:#24604e; text-decoration:none }
+.planner button:disabled { opacity:.6; cursor:wait }
+.planner [role=alert] { color:#a04017; margin:14px 0 }
+.planner a { color:inherit }
+.results section + section { border-top:1px solid #dde7df }
+.results h3 { margin:5px 0 }
+.results .bar { min-height:44px }
+.choice { display:grid; width:100%; grid-template-columns:1fr 2fr 1fr auto; align-items:center; gap:10px; padding:18px 10px; border-top:1px solid #dce5da; text-align:left }
+.choice:hover { background:#f1f6eb; text-decoration:none }
+.choice strong { font-size:19px; color:#17372f }
+.choice span:nth-child(3) { font-weight:400; font-size:14px }
+@media(max-width:900px) {
+  .fields { grid-template-columns:1fr 1fr }
+  .planner .summary img { width:40% }
+}
+@media(max-width:640px) {
+  .planner article { margin-top:18px }
+  .planner .summary,.planner form { padding:22px 18px }
+  .planner .summary { min-height:169px }
+  .planner .summary p { font-size:15px; max-width:55% }
+  .planner .summary img { width:47% }
+  .fields { grid-template-columns:1fr; gap:12px; margin-bottom:16px }
+  .fields input { height:44px; margin-top:4px }
+  .planner button { font-size:14px }
+  .primary { padding:12px }
+  .choice { grid-template-columns:1fr auto; padding:12px 4px; gap:6px }
+  .choice strong { font-size:16px }
+  .choice span:last-child { text-align:right }
+  .brand { font-size:18px; gap:5px }
+  nav button { padding:8px; font-size:13px }
+  .mark { width:30px; font-size:25px; line-height:30px }
+}
