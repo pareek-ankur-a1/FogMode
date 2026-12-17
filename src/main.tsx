@@ -1,0 +1,97 @@
+import { useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { assess } from './connection'
+import './style.css'
+
+const minute = 60000
+const six = Date.parse('2026-12-17T16:00:00Z')
+const now = six - 2 * minute
+const formatter = new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Helsinki'
+})
+const time = (at: number) => formatter.format(at)
+const service = (offset: number) => ({
+  id: 'I-' + offset, scheduled: six + offset * minute, track: '5', walkMinutes: 5
+})
+const initial = { inbound: 7, outbound: 0, extra: 0, feed: 'Fresh', cancelled: false }
+
+function App() {
+  const [settings, set] = useState(initial)
+  const { inbound, outbound, extra, feed, cancelled } = settings
+  const arrival = six + inbound * minute
+  const { main, state, backup, nextScheduled, stale } = assess({
+    now, arrival, updatedAt: feed === 'Fresh' ? now : now - 6 * minute,
+    extraMinutes: extra,
+    connection: {...service(12), estimated: six + (12 + outbound) * minute, cancelled},
+    alternatives: [22,32,42].map(service)
+  })
+  const next = backup ?? (stale ? nextScheduled : undefined)
+  const margin = main.margin!
+  const message = cancelled ? 'The airport train has been cancelled.'
+    : stale ? 'Last report 6 minutes ago. Check the station board.'
+    : margin < 0 ? 'You need ' + (6 + extra) + ' min to transfer. You have ' + (6 + outbound - inbound) + ' min.'
+    : arrival > main.scheduledDeadline ? 'You’re relying on the airport train leaving late.'
+    : 'Arrive by ' + time(main.deadline) + ' to make your connection.'
+  const sliders = [
+    ['inbound', 'First train delay', 12], ['outbound', 'Airport train delay', 9],
+    ['extra', 'Extra walking time', 8]
+  ] as const
+
+  return <>
+    <header><div className="wrap bar">
+      <strong className="brand"><span className="mark">≋</span> Fog Mode</strong>
+      <span className="tag">Simulation</span>
+    </div></header>
+    <main className="wrap">
+      <div className="heading">
+        <div><small>Thursday, 17 December</small><h1>Tampere <span>→</span> Helsinki Airport</h1></div>
+        <span className="clock">17:58 · Helsinki time</span>
+      </div>
+      <div className="layout">
+        <article>
+          <section className="summary" aria-live="polite">
+            <img src="/rail.svg" alt=""/>
+            <small>Connection at Tikkurila</small>
+            <h2 data-state={state}>{state}</h2>
+            <p>{message}</p>
+          </section>
+          <section className="trip">
+            <div className="stop">
+              <b>{time(arrival)}</b><div><strong>From Tampere</strong><p>{stale ? 'Last estimate' : 'Arrival'} · Track 2</p></div>
+              {inbound > 0 && <em>+{inbound} min</em>}
+            </div>
+            <div className="walk">{5+extra} min walk &nbsp; + &nbsp; 1 min to board</div>
+            <div className="stop">
+              <b>{time(main.departure)}</b><div><strong>I · Helsinki Airport</strong><p>Departure · Track 5</p></div>
+              {cancelled ? <em>Cancelled</em> : outbound > 0 && <em>+{outbound} min</em>}
+            </div>
+          </section>
+          <section className="backup" aria-live="polite">
+            <small>{stale ? 'Next scheduled service' : 'Backup service'}</small>
+            {next ? <><h3>{time(next.departure)} &nbsp; I · Helsinki Airport</h3>
+              <p>Track {next.track} · {stale ? 'Reachability unknown' : next.margin + ' min spare after boarding'}</p></> :
+              <p>No reachable service in this sample.</p>}
+          </section>
+        </article>
+        <aside>
+          <div className="bar"><h3>Trip simulator</h3><button onClick={()=>set(initial)}>Reset</button></div>
+          {sliders.map(([key,label,max])=><label key={key}>
+            <span className="bar">{label}<output>{settings[key]} min</output></span>
+            <input type="range" min="0" max={max} value={settings[key]} disabled={key==='outbound' && cancelled}
+              onChange={e=>set({...settings,[key]:e.target.valueAsNumber})}/>
+          </label>)}
+          <label>First train updates
+            <select value={feed} onChange={e=>set({...settings,feed:e.target.value})}>
+              <option value="Fresh">Updated just now</option>
+              <option value="Stale">Last update 6 min ago</option>
+            </select>
+          </label>
+          <label className="check"><input type="checkbox" checked={cancelled}
+            onChange={e=>set({...settings,cancelled:e.target.checked})}/>Cancel connecting train</label>
+        </aside>
+      </div>
+      <footer>Sample timetable and walking times · No live tracking or notifications</footer>
+    </main>
+  </>
+}
+createRoot(document.getElementById('root')!).render(<App/>)
