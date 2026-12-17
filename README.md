@@ -16,4 +16,19 @@ The example starts with a seven-minute delay. The passenger has five minutes lef
 3. Select an old update. The next train is shown without claiming the passenger can reach it.
 4. Cancel the connection. A confirmed cancellation takes precedence over uncertain timing.
 
-All times, walking durations and tracks are illustrative. The app currently runs in the browser with a fixed clock. Live data, background alerts and AWS hosting are pending.
+The simulator uses a fixed clock and illustrative times and tracks. The railway API runs separately. Connecting it to the interface, background alerts and AWS hosting are pending.
+
+## Railway API
+
+Run `npm run api` in a separate terminal with Node.js 24. Open these GET endpoints in a browser. Replace the example date and train number with values from your search.
+
+- [Passenger stations](http://127.0.0.1:3001/api/stations)
+- [Tampere to Tikkurila](http://127.0.0.1:3001/api/trains?from=TPE&to=TKL&date=2026-12-17)
+- [Tikkurila to Helsinki Airport](http://127.0.0.1:3001/api/trains?from=TKL&to=LEN&date=2026-12-17)
+- [Train details by original departure date and number](http://127.0.0.1:3001/api/trains/2026-12-17/160)
+
+Route searches return direct passenger services in scheduled departure order, including flagged cancellations. Use each result's date and number for details, especially on overnight journeys. Tracks are planned. Missing times are null. All timestamps are Unix milliseconds. Display them in Europe/Helsinki time.
+
+The response contains `data` and `fetchedAt`. The latter describes when the server received the data, **not** when an estimate was made. The server shares concurrent requests and caches station metadata in memory for 24 hours. A failed provider request returns an error instead of an empty timetable.
+
+Railway data from [Fintraffic / Digitraffic](https://www.digitraffic.fi/en/railway-traffic/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Fog Mode filters and reformats the source records.
