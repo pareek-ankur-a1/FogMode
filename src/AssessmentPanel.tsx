@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { evaluateSelection, updateSelection, type Selection } from './assessment'
 import { duration, localDate, time, transfer } from './journey'
+import { type WalkPreference } from './walk'
 
 type Props = {
   first: Selection
@@ -38,7 +39,7 @@ function Timing({item,side,label}: {item:Selection,side:'arrival'|'departure',la
 }
 
 export function Assessment({first,second,station,destination,update}: Props) {
-  const [walk,setWalk] = useState(5)
+  const [preference,setPreference] = useState<WalkPreference>('standard')
   const [now,setNow] = useState(Date.now)
   const [busy,setBusy] = useState(false)
   const controller = useRef<AbortController | null>(null)
@@ -59,7 +60,8 @@ export function Assessment({first,second,station,destination,update}: Props) {
     setNow(Date.now())
     setBusy(false)
   }
-  const result = evaluateSelection(first,second,walk,now)
+  const result = evaluateSelection(first,second,preference,now)
+  const walk = result.walk.minutes
   const {state, margin, projected, allowance, alternative, backup} = result
   const reliesOnDelay = result.inbound.at + (walk+1)*60000 > second.leg.departure.scheduled
   const explanation = result.disrupted ? 'First service cancelled. Choose a new inbound train.'
@@ -80,9 +82,26 @@ export function Assessment({first,second,station,destination,update}: Props) {
         <Timing item={first} side="arrival" label={result.inbound.label}/>
         <Timing item={second} side="departure" label={result.outbound.label}/>
       </div>
-      <label><span className="bar">Your platform walk <output>{walk} min + 1 min to board</output></span>
-        <input type="range" min="1" max="20" value={walk} onChange={e=>setWalk(e.target.valueAsNumber)}/>
-      </label>
+      <div className="walk-settings">
+        <div aria-live="polite">
+          <small>Estimated transfer</small>
+          <h3>{walk} min walk + 1 min to board</h3>
+          <p>{result.walk.reason}</p>
+        </div>
+        <label>Walking preference
+          <select value={typeof preference === 'number' ? 'custom' : preference}
+            onChange={e=>setPreference(e.target.value === 'custom' ? walk : e.target.value as WalkPreference)}>
+            <option value="standard">Standard</option>
+            <option value="luggage">Heavy luggage (+2 min)</option>
+            <option value="extra">Extra time (+3 min)</option>
+            <option value="custom">Set my own walk</option>
+          </select>
+        </label>
+        {typeof preference === 'number' && <label>Walking time for all trains · {walk} min
+          <input type="range" min="1" max="30" value={walk} onChange={e=>setPreference(e.target.valueAsNumber)}/>
+        </label>}
+        <p>Based on planned tracks. Check station signs for changes and lift availability.</p>
+      </div>
       <div className="bar recheck">
         <p>Manual check · Alerts off<br/>Prediction age at source is unknown.</p>
         <button className="primary" disabled={busy} onClick={check}>{busy ? 'Checking…' : 'Refresh times'}</button>
@@ -93,7 +112,7 @@ export function Assessment({first,second,station,destination,update}: Props) {
       {alternative ? <>
         <h3>{time(alternative.departure.scheduled)} · {alternative.label} to {destination}</h3>
         <p>Scheduled · Track {alternative.departure.plannedTrack || 'unknown'} · {backup?.margin != null
-          ? duration(backup.margin*60000) + ' spare with the same walk' : 'Reachability unknown'}</p>
+          ? backup.walkMinutes + ' min walk · ' + duration(backup.margin*60000) + ' spare after boarding' : 'Reachability unknown'}</p>
         {backup && <button disabled={busy} onClick={()=>update(first,{...second,leg:alternative,observedAt:second.fetchedAt})}>Use this train →</button>}
       </> : <p>{second.failed ? 'Refresh to check alternatives.' :
         'No suitable later service found for ' + localDate(second.leg.departure.scheduled) + '. Try the next day.'}</p>}

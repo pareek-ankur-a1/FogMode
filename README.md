@@ -11,7 +11,13 @@ Run `npm test` for offline tests and `npm run build` for type checking and a pro
 
 The development server includes the railway API. Select **Use example route** or enter three station names or codes, then choose a date and **Find trains**. Choose the inbound service and a later departure. The second search uses the arrival date in Helsinki. Select **Next day** to see overnight options. Use **Change** to revise either train.
 
-The scheduled gap excludes walking and boarding. The assessment subtracts your walk (initially five minutes) and one minute to board. Adjust the slider for your route. Backups use the same walk and only include later services on the selected connection date. **Use this train** changes the selection without booking a ticket.
+The scheduled gap excludes walking and boarding. The assessment subtracts your estimated walk and one minute to board. Each backup gets its own track-based estimate. Only later services on the selected connection date are considered. **Use this train** changes the selection without booking a ticket.
+
+### Platform changes
+
+Track groups follow HSL's [Tikkurila map](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/tikkurila_700x1000_hsl_15062026.pdf) and [Pasila map](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/pasila_700x1000_07112026.pdf). Fog Mode assumes 2 minutes for the same track, 3 for the opposite side of one platform, 5 for changing platforms and 7 for crossing three or more platform positions. Other stations and missing or unmapped tracks use 7 minutes. These are illustrative walking estimates. Actual tracks, accessible routes and lift availability require local confirmation.
+
+Heavy luggage adds 2 minutes and extra time adds 3 minutes. A custom walk replaces the estimate for all trains. In the simulator, change the connecting track from 5 to 3 to see how a shared platform affects the margin.
 
 Use **Refresh times** to check both legs. Each leg shows when it was fetched. Prediction generation times are unavailable, so Fog Mode tracks how long each estimate has been observed unchanged in this session. After 90 seconds it adds a minute of caution for an aging arrival or discounts up to one minute of outgoing delay. After three minutes it withholds the margin. A failed check keeps the previous data visible. Schedule-based results are labelled projected.
 

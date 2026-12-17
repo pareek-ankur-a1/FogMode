@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { assess } from './connection'
 import { Planner } from './Planner'
+import { estimateWalk } from './walk'
 import './style.css'
 import './planner.css'
 
@@ -12,10 +13,11 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Helsinki'
 })
 const time = (at: number) => formatter.format(at)
-const service = (offset: number) => ({
-  id: 'I-' + offset, scheduled: six + offset * minute, track: '5', walkMinutes: 5
+const service = (offset: number, track: string) => ({
+  id: 'I-' + offset, scheduled: six + offset * minute, track: track || 'unknown',
+  walkMinutes: estimateWalk('TKL','2',track).minutes
 })
-const initial = { inbound: 7, outbound: 0, extra: 0, feed: 'Fresh', cancelled: false }
+const initial = { inbound: 7, outbound: 0, extra: 0, track:'5', feed: 'Fresh', cancelled: false }
 
 function App() {
   const [simulation, switchMode] = useState(false)
@@ -34,19 +36,20 @@ function App() {
 
 function Simulator() {
   const [settings, set] = useState(initial)
-  const { inbound, outbound, extra, feed, cancelled } = settings
+  const { inbound, outbound, extra, track, feed, cancelled } = settings
   const arrival = six + inbound * minute
   const { main, state, backup, nextScheduled, stale } = assess({
     now, arrival, updatedAt: feed === 'Fresh' ? now : now - 6 * minute,
     extraMinutes: extra,
-    connection: {...service(12), estimated: six + (12 + outbound) * minute, cancelled},
-    alternatives: [22,32,42].map(service)
+    connection: {...service(12,track), estimated: six + (12 + outbound) * minute, cancelled},
+    alternatives: [22,32,42].map(offset=>service(offset,'5'))
   })
   const next = backup ?? (stale ? nextScheduled : undefined)
   const margin = main.margin!
+  const walk = main.walkMinutes + extra
   const message = cancelled ? 'The airport train has been cancelled.'
     : stale ? 'Last report 6 minutes ago. Check the station board.'
-    : margin < 0 ? 'You need ' + (6 + extra) + ' min to transfer. You have ' + (6 + outbound - inbound) + ' min.'
+    : margin < 0 ? 'You need ' + (walk + 1) + ' min to transfer. You have ' + (walk + 1 + margin) + ' min.'
     : arrival > main.scheduledDeadline ? 'You’re relying on the airport train leaving late.'
     : 'Arrive by ' + time(main.deadline) + ' to make your connection.'
   const sliders = [
@@ -73,16 +76,16 @@ function Simulator() {
               <b>{time(arrival)}</b><div><strong>From Tampere</strong><p>{stale ? 'Last estimate' : 'Arrival'} · Track 2</p></div>
               {inbound > 0 && <em>+{inbound} min</em>}
             </div>
-            <div className="walk">{5+extra} min walk &nbsp; + &nbsp; 1 min to board</div>
+            <div className="walk">{walk} min walk &nbsp; + &nbsp; 1 min to board</div>
             <div className="stop">
-              <b>{time(main.departure)}</b><div><strong>I · Helsinki Airport</strong><p>Departure · Track 5</p></div>
+              <b>{time(main.departure)}</b><div><strong>I · Helsinki Airport</strong><p>Departure · Track {main.track}</p></div>
               {cancelled ? <em>Cancelled</em> : outbound > 0 && <em>+{outbound} min</em>}
             </div>
           </section>
           <section className="backup" aria-live="polite">
             <small>{stale ? 'Next scheduled service' : 'Backup service'}</small>
             {next ? <><h3>{time(next.departure)} &nbsp; I · Helsinki Airport</h3>
-              <p>Track {next.track} · {stale ? 'Reachability unknown' : next.margin + ' min spare after boarding'}</p></> :
+              <p>Track {next.track} · {next.walkMinutes + extra} min walk · {stale ? 'Reachability unknown' : next.margin + ' min spare after boarding'}</p></> :
               <p>No reachable service in this sample.</p>}
           </section>
         </article>
@@ -93,6 +96,14 @@ function Simulator() {
             <input type="range" min="0" max={max} value={settings[key]} disabled={key==='outbound' && cancelled}
               onChange={e=>set({...settings,[key]:e.target.valueAsNumber})}/>
           </label>)}
+          <label>Connecting track
+            <select value={track} onChange={e=>set({...settings,track:e.target.value})}>
+              <option value="2">2 · Same track</option>
+              <option value="3">3 · Shared platform</option>
+              <option value="5">5 · Change platforms</option>
+              <option value="">Unknown track</option>
+            </select>
+          </label>
           <label>First train updates
             <select value={feed} onChange={e=>set({...settings,feed:e.target.value})}>
               <option value="Fresh">Updated just now</option>

@@ -1,5 +1,6 @@
 import { assess } from './connection.ts'
 import type { Leg } from './journey.ts'
+import { estimateWalk, type WalkPreference } from './walk.ts'
 
 const minute = 60000
 export type Selection = {
@@ -42,17 +43,18 @@ function evidence(selection: Selection, side: 'arrival' | 'departure', now: numb
   return {at, label, uncertain:age > 3*minute, buffer}
 }
 
-export function evaluateSelection(first: Selection, second: Selection, walk: number, now: number) {
+export function evaluateSelection(first: Selection, second: Selection, preference: WalkPreference, now: number) {
   const inbound = evidence(first, 'arrival', now)
   const outbound = evidence(second, 'departure', now)
   const arrival = first.leg.arrival
   const departure = second.leg.departure
+  const walkFor = (leg: Leg) => estimateWalk(arrival.station, arrival.plannedTrack, leg.departure.plannedTrack, preference)
   const uncertain = inbound.uncertain || outbound.uncertain
   const projected = inbound.label === 'Schedule only' || outbound.label === 'Schedule only'
   const disrupted = first.leg.cancelled && arrival.actual == null
   const asDeparture = (t: Leg) => ({
     id:t.id, scheduled:t.departure.scheduled, estimated:t.departure.estimated ?? undefined,
-    track:t.departure.plannedTrack || 'unknown', walkMinutes:walk,
+    track:t.departure.plannedTrack || 'unknown', walkMinutes:walkFor(t).minutes,
     cancelled:t.cancelled, departed:t.departure.actual != null
   })
   const later = second.services.filter(t => t.id !== first.leg.id && !t.departure.unknownDelay &&
@@ -74,6 +76,6 @@ export function evaluateSelection(first: Selection, second: Selection, walk: num
   const backup = disrupted || uncertain || second.failed ? undefined : result.backup
   const candidate = backup ?? (uncertain && !disrupted && !second.failed ? result.nextScheduled : undefined)
   const alternative = later.find(t => t.id === candidate?.id)
-  return {state, inbound, outbound, projected, margin, alternative, backup,
+  return {state, inbound, outbound, projected, margin, alternative, backup, walk:walkFor(second.leg),
     allowance:inbound.buffer * minute + discount, disrupted}
 }

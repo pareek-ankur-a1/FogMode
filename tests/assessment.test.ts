@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { evaluateSelection, updateSelection, type Selection } from '../src/assessment.ts'
+import { estimateWalk } from '../src/walk.ts'
 
 const now = Date.parse('2026-12-17T12:00:00Z')
 const min = 60000
@@ -17,6 +18,45 @@ const first = selection('1',0)
 const second = selection('2',20)
 const later = selection('3',30)
 second.services.push(later.leg)
+
+test('platform groups depend on station and work in both directions',()=>{
+  assert.equal(estimateWalk('TKL','2','2').minutes,2)
+  assert.equal(estimateWalk('TKL','2','3').minutes,3)
+  assert.equal(estimateWalk('TKL','3','2').minutes,3)
+  assert.equal(estimateWalk('PSL','2','3').minutes,5)
+  assert.equal(estimateWalk('PSL','9','10').minutes,3)
+  assert.equal(estimateWalk('PSL','1','11').minutes,7)
+})
+
+test('unknown tracks and stations use a fallback with personal time added once',()=>{
+  assert.equal(estimateWalk('TKL',null,'3').minutes,7)
+  assert.equal(estimateWalk('TKL','99','99','extra').minutes,10)
+  assert.equal(estimateWalk('XYZ','1','2','luggage').minutes,9)
+  assert.equal(estimateWalk('TKL','2','5',12).minutes,12)
+})
+
+function onTrack(item:Selection, plannedTrack:string) {
+  return {...item.leg,departure:{...item.leg.departure,plannedTrack}}
+}
+
+test('a track change recalculates the transfer without resetting prediction age',()=>{
+  const changed = updateSelection(second,[onTrack(second,'5')],now+min,'departure')
+  assert.equal(changed.observedAt,now)
+  assert.equal(evaluateSelection(first,second,'luggage',now).margin,5)
+  assert.equal(evaluateSelection(first,changed,'luggage',now+min).margin,2)
+})
+
+test('backup ranking considers the walk for each candidate, including luggage',()=>{
+  const chosen = selection('chosen',14)
+  const near = onTrack(selection('near',18),'3')
+  const far = onTrack(selection('far',17),'5')
+  chosen.services = [chosen.leg,far,near,later.leg]
+  const result = evaluateSelection(first,chosen,'standard',now)
+  assert.equal(result.backup?.id,'near')
+  assert.equal(result.backup?.margin,4)
+  assert.equal(evaluateSelection(first,chosen,'luggage',now).backup?.id,later.leg.id)
+  assert.equal(evaluateSelection(first,chosen,2,now).backup?.id,'far')
+})
 
 test('walking changes the margin and backup ranking',()=>{
   assert.equal(evaluateSelection(first,second,5,now).margin,4)
