@@ -19,7 +19,20 @@ Track groups follow HSL's [Tikkurila map](https://staticfiles.hsl.fi/globalasset
 
 Heavy luggage adds 2 minutes and extra time adds 3 minutes. A custom walk replaces the estimate for all trains. In the simulator, change the connecting track from 5 to 3 to see how a shared platform affects the margin.
 
-Use **Refresh times** to check both legs. Each leg shows when it was fetched. Prediction generation times are unavailable, so Fog Mode tracks how long each estimate has been observed unchanged in this session. After 90 seconds it adds a minute of caution for an aging arrival or discounts up to one minute of outgoing delay. After three minutes it withholds the margin. A failed check keeps the previous data visible. Schedule-based results are labelled projected.
+### Monitoring and alerts
+
+Choosing both trains starts checks in this tab. Keep the page open. Browsers may delay checks in inactive tabs. Fog Mode checks every minute, or every two minutes for an on-track journey more than 30 minutes from the decision deadline. **Pause** stops automatic requests and alerts. **Resume** checks both legs immediately. **Refresh times** also works while paused.
+
+The deadline is the scheduled departure (or an earlier estimate) minus the walk and one minute for boarding. The panel shows the current assessment immediately. The ten most recent alerts for this connection follow these rules.
+
+- A negative margin triggers an immediate warning with a backup when available.
+- A tight connection needs two checks at least one minute apart unless the deadline is within ten minutes.
+- Missing information triggers a caution near the deadline or after a previous risk warning. The clock still advances during an outage.
+- A recovery needs two fresh checks at least a minute apart, each with five minutes or more spare. Schedule-only data cannot confirm recovery.
+- Changed planned tracks and replacement of a previously recommended backup can generate updates. Repeated warnings are suppressed until escalation or confirmed recovery.
+- Confirmed cancellation or departure ends automatic checks. If departure stays unconfirmed, monitoring expires one hour after the later of scheduled and estimated departure. Selecting a different connection starts a new history.
+
+Each leg shows when it was fetched. Prediction generation times are unavailable, so Fog Mode tracks how long each estimate has been observed unchanged in this session. After 90 seconds it adds a minute of caution for an aging arrival or discounts up to one minute of outgoing delay. After three minutes it withholds the margin. A failed check keeps the previous data visible. Schedule-based results are labelled projected.
 
 The selection stays in memory until you refresh the page. A static deployment will need the separate Node API behind `/api`.
 
@@ -32,7 +45,7 @@ The example starts with a seven-minute delay. The passenger has five minutes lef
 3. Select an old update. The next train is shown without claiming the passenger can reach it.
 4. Cancel the connection. A confirmed cancellation takes precedence over uncertain timing.
 
-Choose **Simulator** to use a fixed clock and illustrative times and tracks. Background monitoring, alerts and AWS hosting are pending.
+Choose **Simulator** to use a fixed clock and illustrative times and tracks. The simulator does not generate journey alerts. Server-side monitoring, notifications outside the page and AWS hosting are pending.
 
 ## Railway API
 

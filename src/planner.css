@@ -54,3 +54,7 @@ nav [aria-pressed=true],.primary { background:#153e33; color:white }
 .walk-settings label { margin:0 }
 .walk-settings > p,.walk-settings label + label { grid-column:1/-1 }
 .walk-settings select { margin-top:6px }
+.notice { display:flex; gap:16px; padding-top:14px; align-items:baseline }
+.notice time { font-size:14px; color:#536c60 }
+.notice:first-child strong { color:#145a42 }
+.notices > p { margin-top:8px }

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { evaluateSelection, updateSelection, type Selection } from './assessment'
 import { duration, localDate, time, transfer } from './journey'
 import { type WalkPreference } from './walk'
+import { advance, observation, pollInterval, type Monitor } from './monitor'
 
 type Props = {
   first: Selection
@@ -13,7 +14,7 @@ type Props = {
 
 async function refresh(item: Selection, side: 'arrival'|'departure', signal: AbortSignal) {
   try {
-    const response = await fetch(item.path, {signal})
+    const response = await fetch(item.path, {signal:AbortSignal.any([signal, AbortSignal.timeout(15000)])})
     if (!response.ok) return {...item,failed:true}
     const body = await response.json()
     return updateSelection(item,body.data,body.fetchedAt,side)
@@ -42,13 +43,22 @@ export function Assessment({first,second,station,destination,update}: Props) {
   const [preference,setPreference] = useState<WalkPreference>('standard')
   const [now,setNow] = useState(Date.now)
   const [busy,setBusy] = useState(false)
+  const [paused,setPaused] = useState(false)
+  const [lastCheck,setLastCheck] = useState(Date.now)
+  const [monitor,setMonitor] = useState<Monitor>()
   const controller = useRef<AbortController | null>(null)
   useEffect(()=>{
-    // Age the displayed snapshot without polling the railway service.
-    const tick = setInterval(()=>setNow(Date.now()),15000)
-    return ()=>{ clearInterval(tick); controller.current?.abort() }
+    const tick = () => setNow(Date.now())
+    const timer = setInterval(tick,15000)
+    document.addEventListener('visibilitychange',tick)
+    return ()=>{
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange',tick)
+      controller.current?.abort()
+    }
   },[])
   async function check() {
+    if (controller.current) return
     setBusy(true)
     const request = new AbortController()
     controller.current = request
@@ -56,11 +66,41 @@ export function Assessment({first,second,station,destination,update}: Props) {
       refresh(first,'arrival',request.signal),refresh(second,'departure',request.signal)
     ])
     if (request.signal.aborted) return
+    controller.current = null
+    const completed = Date.now()
     update(a,b)
-    setNow(Date.now())
+    setNow(completed)
+    setLastCheck(completed)
     setBusy(false)
   }
-  const result = evaluateSelection(first,second,preference,now)
+  const result = useMemo(()=>evaluateSelection(first,second,preference,now),[first,second,preference,now])
+  const event = useMemo(()=>observation(first,second,result,now),[first,second,result,now])
+  const current = monitor?.journey === event.journey ? monitor : undefined
+  const stopped = current?.stopped
+  const interval = pollInterval(event)
+  const due = lastCheck + interval
+  useEffect(()=>{
+    // Let a refresh finish before deciding whether its previous snapshot is stale.
+    if (!paused && !busy) setMonitor(old=>advance(old,event))
+  },[event,paused,busy])
+  const autoCheck = useEffectEvent(check)
+  useEffect(()=>{
+    if (paused || stopped || busy) return
+    const timer = setTimeout(()=>void autoCheck(),Math.max(0,due-Date.now()))
+    return ()=>clearTimeout(timer)
+  },[due,paused,stopped,busy])
+  function toggleMonitoring() {
+    if (paused) {
+      setNow(Date.now())
+      void check()
+    } else {
+      controller.current?.abort()
+      controller.current = null
+      setBusy(false)
+      setMonitor(old=>old && {...old,pending:undefined})
+    }
+    setPaused(!paused)
+  }
   const walk = result.walk.minutes
   const {state, margin, projected, allowance, alternative, backup} = result
   const reliesOnDelay = result.inbound.at + (walk+1)*60000 > second.leg.departure.scheduled
@@ -103,8 +143,16 @@ export function Assessment({first,second,station,destination,update}: Props) {
         <p>Based on planned tracks. Check station signs for changes and lift availability.</p>
       </div>
       <div className="bar recheck">
-        <p>Manual check · Alerts off<br/>Prediction age at source is unknown.</p>
-        <button className="primary" disabled={busy} onClick={check}>{busy ? 'Checking…' : 'Refresh times'}</button>
+        <div>
+          <strong>{stopped ? 'Monitoring ended · ' + stopped : paused ? 'Monitoring paused' :
+            busy ? 'Checking both trains…' : 'Next check at ' + time(due)}</strong>
+          <p>In-app alerts only · Keep this page open</p>
+          <p>Prediction age at source is unknown.</p>
+        </div>
+        <div className="bar">
+          {!stopped && <button onClick={toggleMonitoring}>{paused ? 'Resume' : 'Pause'}</button>}
+          <button className="primary" disabled={busy} onClick={check}>{busy ? 'Checking…' : 'Refresh times'}</button>
+        </div>
       </div>
     </section>
     {!result.disrupted && <section className="backup" aria-live="polite">
@@ -113,9 +161,23 @@ export function Assessment({first,second,station,destination,update}: Props) {
         <h3>{time(alternative.departure.scheduled)} · {alternative.label} to {destination}</h3>
         <p>Scheduled · Track {alternative.departure.plannedTrack || 'unknown'} · {backup?.margin != null
           ? backup.walkMinutes + ' min walk · ' + duration(backup.margin*60000) + ' spare after boarding' : 'Reachability unknown'}</p>
-        {backup && <button disabled={busy} onClick={()=>update(first,{...second,leg:alternative,observedAt:second.fetchedAt})}>Use this train →</button>}
+        {backup && <button disabled={busy} onClick={()=>{
+          setLastCheck(second.fetchedAt)
+          setPaused(false)
+          update(first,{...second,leg:alternative,observedAt:second.fetchedAt})
+        }}>Use this train →</button>}
       </> : <p>{second.failed ? 'Refresh to check alternatives.' :
         'No suitable later service found for ' + localDate(second.leg.departure.scheduled) + '. Try the next day.'}</p>}
     </section>}
+    <section className="notices">
+      <small>Journey alerts</small>
+      <div role="log" aria-label="Journey alerts">
+        {current?.history.map((notice,index)=><div className="notice" key={current.history.length-index + '-' + notice.at}>
+          <time>{time(notice.at)}</time>
+          <div><strong>{notice.title}</strong><p>{notice.detail}</p></div>
+        </div>)}
+      </div>
+      {!current?.history.length && <p>No alerts for this connection yet.</p>}
+    </section>
   </>
 }
