@@ -36,6 +36,18 @@ Each leg shows when it was fetched. Prediction generation times are unavailable,
 
 The selection stays in memory until you refresh the page. A static deployment will need the separate Node API behind `/api`.
 
+## Community fallback engine
+
+This milestone adds an optional estimate input to the assessment engine. The browser does not collect, send or store passenger locations. There is no live contribution endpoint yet. Run `node --test tests/community.test.ts` on Node 24 for synthetic replays.
+
+The estimator needs the complete dated train run, station coordinates and session observations. It looks for movement between successive scheduled stops before the interchange. It cannot estimate a departure at the origin or prove which train a device is on. One valid session gives low confidence. Multiple consistent sessions give moderate confidence. Counts represent sessions, not verified passengers.
+
+- Accept fixes within 250 m of a station with reported accuracy of 75 m or better. Look back up to 30 minutes for the preceding stop. The arrival observation expires after two minutes.
+- Carry the observed delay forward using the scheduled remaining travel time. Count each session once. Require a strict majority with delays spanning at most one minute. Output only aggregate timing and confidence metadata.
+- Prefer confirmed events and usable official predictions. Add four minutes of caution to a low-confidence arrival or two for moderate confidence. For departures, subtract up to that allowance from the inferred delay. An inferred outbound delay cannot produce an all-clear. Community estimates cannot confirm recovery.
+
+These thresholds are prototype assumptions. Observations can be sparse or misleading on parallel routes, and multiple sessions can belong to one person.
+
 ## Try the simulator
 
 The example starts with a seven-minute delay. The passenger has five minutes left for a five-minute walk and one minute of boarding time. The 18:22 service gives them nine minutes to spare.

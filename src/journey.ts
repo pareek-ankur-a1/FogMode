@@ -1,6 +1,6 @@
 import type { stations, route } from '../server/railway.ts'
 
-export type Station = ReturnType<typeof stations>[number]
+export type Station = Pick<ReturnType<typeof stations>[number], 'code'|'name'>
 export type Leg = ReturnType<typeof route>[number]
 
 const zone = { timeZone: 'Europe/Helsinki' }

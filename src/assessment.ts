@@ -1,6 +1,7 @@
 import { assess } from './connection.ts'
 import type { Leg } from './journey.ts'
 import { estimateWalk, type WalkPreference } from './walk.ts'
+import { observationLifetime, type CommunityEstimate } from './community.ts'
 
 const minute = 60000
 export type Selection = {
@@ -43,14 +44,31 @@ function evidence(selection: Selection, side: 'arrival' | 'departure', now: numb
   return {at, label, uncertain:age > 3*minute, buffer}
 }
 
-export function evaluateSelection(first: Selection, second: Selection, preference: WalkPreference, now: number) {
-  const inbound = evidence(first, 'arrival', now)
-  const outbound = evidence(second, 'departure', now)
+function chooseTiming(selection:Selection, side:'arrival'|'departure', now:number,
+  estimates:CommunityEstimate[]) {
+  const official = evidence(selection,side,now)
+  const stop = selection.leg[side]
+  if (selection.leg.cancelled || stop.cancelled || stop.actual != null ||
+    (!official.uncertain && stop.estimated != null)) return official
+  const fallback = estimates.find(e=>e.trainId===selection.leg.id && e.station===stop.station &&
+    e.type===stop.type && e.scheduled===stop.scheduled && e.observedAt<=now &&
+    now-e.observedAt<=observationLifetime && e.at>now && e.contributors>0)
+  if (!fallback) return official
+  // Keep the inferred time separate from the caution added for decision-making.
+  return {at:fallback.at,label:'Community',uncertain:false,
+    buffer:fallback.confidence === 'low' ? 4 : 2, community:fallback}
+}
+
+export function evaluateSelection(first: Selection, second: Selection, preference: WalkPreference, now: number,
+  estimates:CommunityEstimate[] = []) {
+  const inbound = chooseTiming(first, 'arrival', now, estimates)
+  const outbound = chooseTiming(second, 'departure', now, estimates)
   const arrival = first.leg.arrival
   const departure = second.leg.departure
   const walkFor = (leg: Leg) => estimateWalk(arrival.station, arrival.plannedTrack, leg.departure.plannedTrack, preference)
   const uncertain = inbound.uncertain || outbound.uncertain
-  const projected = inbound.label === 'Schedule only' || outbound.label === 'Schedule only'
+  const community = inbound.label === 'Community' || outbound.label === 'Community'
+  const projected = community || inbound.label === 'Schedule only' || outbound.label === 'Schedule only'
   const disrupted = first.leg.cancelled && arrival.actual == null
   const asDeparture = (t: Leg) => ({
     id:t.id, scheduled:t.departure.scheduled, estimated:t.departure.estimated ?? undefined,
@@ -63,19 +81,21 @@ export function evaluateSelection(first: Selection, second: Selection, preferenc
   const discount = Math.min(Math.max(0, outbound.at - departure.scheduled), outbound.buffer * minute)
   const result = assess({
     now, arrival:inbound.at + inbound.buffer * minute, actualArrival:arrival.actual ?? undefined,
-    updatedAt:inbound.uncertain ? undefined : first.fetchedAt,
+    updatedAt:inbound.uncertain ? undefined :
+      'community' in inbound ? inbound.community.observedAt : first.fetchedAt,
     extraMinutes:0, connection:{...asDeparture(second.leg), estimated:outbound.at - discount},
     alternatives:later.map(t => ({...asDeparture(t),
       estimated:Math.min(t.departure.estimated ?? Infinity,t.departure.scheduled)}))
   })
   const state = disrupted ? 'Journey disrupted'
     : second.leg.cancelled || departure.actual != null ? result.state
-    : uncertain ? 'Uncertain' : result.state
+    : uncertain ? 'Uncertain'
+    : outbound.label === 'Community' && result.state === 'On track' ? 'Tight' : result.state
   const margin = uncertain || disrupted || second.leg.cancelled || departure.actual != null
     ? null : result.main.margin
   const backup = disrupted || uncertain || second.failed ? undefined : result.backup
   const candidate = backup ?? (uncertain && !disrupted && !second.failed ? result.nextScheduled : undefined)
   const alternative = later.find(t => t.id === candidate?.id)
-  return {state, inbound, outbound, projected, margin, alternative, backup, walk:walkFor(second.leg),
+  return {state, inbound, outbound, community, projected, margin, alternative, backup, walk:walkFor(second.leg),
     allowance:inbound.buffer * minute + discount, disrupted}
 }

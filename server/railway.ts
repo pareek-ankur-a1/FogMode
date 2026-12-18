@@ -3,6 +3,8 @@ import { z } from 'zod'
 const station = z.object({
   passengerTraffic: z.boolean(),
   stationName: z.string(),
+  latitude: z.number().min(-90).max(90).nullish().catch(null),
+  longitude: z.number().min(-180).max(180).nullish().catch(null),
   stationShortCode: z.string()
 })
 
@@ -33,7 +35,10 @@ const train = z.object({
 export function stations(data: unknown) {
   return station.array().parse(data)
     .filter(s => s.passengerTraffic)
-    .map(s => ({ code: s.stationShortCode, name: s.stationName }))
+    .map(s => ({
+      code: s.stationShortCode, name: s.stationName,
+      latitude: s.latitude ?? null, longitude: s.longitude ?? null
+    }))
     .sort((a, b) => a.name.localeCompare(b.name, 'fi'))
 }
 

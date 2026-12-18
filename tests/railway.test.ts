@@ -63,13 +63,14 @@ test('cache only passenger stations, including Finnish letters', async () => {
   let calls = 0
   const api = createApi(async () => {
     calls++
-    const station = { stationShortCode:'KÄP', stationName:'Käpylä', passengerTraffic:true }
+    const station = { stationShortCode:'KÄP', stationName:'Käpylä', passengerTraffic:true,
+      latitude:60.22, longitude:24.94 }
     return Response.json([station,{...station, passengerTraffic:false}])
   })
   await api(url('stations'))
   const {body} = await api(url('stations'))
   assert.ok('data' in body)
-  assert.deepEqual(body.data,[{code:'KÄP',name:'Käpylä'}])
+  assert.deepEqual(body.data,[{code:'KÄP',name:'Käpylä',latitude:60.22,longitude:24.94}])
   assert.equal(calls,1)
 })
 
