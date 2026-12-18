@@ -1,0 +1,31 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Fog Mode community delay observations",
+  "Resources": {
+    "Reports": {
+      "Type": "AWS::DynamoDB::Table",
+      "Properties": {
+        "BillingMode": "PAY_PER_REQUEST",
+        "AttributeDefinitions": [
+          {"AttributeName": "session", "AttributeType": "S"},
+          {"AttributeName": "trainId", "AttributeType": "S"},
+          {"AttributeName": "at", "AttributeType": "N"}
+        ],
+        "KeySchema": [{"AttributeName": "session", "KeyType": "HASH"}],
+        "GlobalSecondaryIndexes": [{
+          "IndexName": "ByTrain",
+          "KeySchema": [
+            {"AttributeName": "trainId", "KeyType": "HASH"},
+            {"AttributeName": "at", "KeyType": "RANGE"}
+          ],
+          "Projection": {"ProjectionType": "INCLUDE", "NonKeyAttributes": ["anchor", "delay"]}
+        }],
+        "TimeToLiveSpecification": {"AttributeName": "expiresAt", "Enabled": true}
+      }
+    }
+  },
+  "Outputs": {
+    "ReportsTable": {"Value": {"Ref": "Reports"}},
+    "ReportsArn": {"Value": {"Fn::GetAtt": ["Reports", "Arn"]}}
+  }
+}

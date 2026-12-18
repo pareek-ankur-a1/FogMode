@@ -42,7 +42,13 @@ Choose a journey and confirm you are riding the first train. **Start sharing** r
 
 The browser keeps up to 30 minutes of GPS observations in memory. Coordinates stay on the device. After two qualifying station visits it sends a dated train ID, the scheduled time at the last stop, observation time, inferred delay and random session ID to the same-origin `/api/community` endpoint. This can reveal train progress. The server returns only combined timing, session count and confidence for downstream stops, including when a different passenger is connecting to the train. It accepts a single session with low confidence.
 
-Reports live in one Node process. Stopping requests withdrawal, and reports expire after two minutes even if withdrawal fails. Other pages recheck every 30 seconds. No cross-instance storage, account verification or protection against fabricated sessions is implemented. Treat this as a prototype. The browser uses the location estimate only when an official estimate is unavailable or stale.
+Stopping requests withdrawal. Other pages recheck every 30 seconds. The browser uses the location estimate only when an official estimate is unavailable or stale. Sessions are anonymous and can be fabricated. Treat this as a prototype.
+
+### Shared reports on AWS
+
+By default, reports live in one Node process. For shared storage, deploy [the reports stack](infra/reports.json) with CloudFormation in `ap-southeast-2`. Set the server's `FOG_REPORTS_TABLE` to the stack's `ReportsTable` output and `AWS_REGION` to `ap-southeast-2`. For local AWS access set `AWS_PROFILE=hackathon`. The server role needs `dynamodb:PutItem` and `dynamodb:DeleteItem` on the table and `dynamodb:Query` on its `/index/ByTrain` ARN. The table uses on-demand billing. Running the default tests uses a local emulator without an AWS account.
+
+Each session has one row. Conditional writes reject older or repeated observations. The ByTrain index groups observations by dated train and time. Index updates can lag briefly after submission or withdrawal. Queries ignore observations older than two minutes even though [DynamoDB TTL cleanup](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html) can take days. If a query exceeds 500 fresh reports or returns a partial page, Fog Mode withholds the estimate to avoid counting an incomplete majority. A database outage leaves the railway API available.
 
 The estimator needs the complete dated train run, station coordinates and session observations. It looks for movement between successive scheduled stops before the interchange. It cannot estimate a departure at the origin or prove which train a device is on. One valid session gives low confidence. Multiple consistent sessions give moderate confidence. Counts represent sessions, not verified passengers.
 

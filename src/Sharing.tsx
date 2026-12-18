@@ -139,7 +139,7 @@ export function Sharing({item,recheck}:{item:Selection,recheck:()=>void}) {
   return <section className="sharing">
     <small>Optional · Community tracking</small>
     <h3>Help riders connecting to {item.leg.label}</h3>
-    <p>GPS stays on this device. After two stops, Fog Mode shares the train, stop timing, delay and a random session ID for up to two minutes. Other riders see a combined estimate, even with one report.</p>
+    <p>GPS stays on this device. After two stops, Fog Mode sends the train, stop timing, delay and a random session ID. Reports inform estimates for two minutes. Database cleanup may take several days. Other riders see only the estimate and report count.</p>
     {!active && <label className="check"><input type="checkbox" checked={boarded}
       onChange={e=>confirm(e.target.checked)}/>I’m on this train · {item.leg.label} #{item.leg.number}</label>}
     <div className="bar recheck">
