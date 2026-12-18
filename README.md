@@ -36,9 +36,13 @@ Each leg shows when it was fetched. Prediction generation times are unavailable,
 
 The selection stays in memory until you refresh the page. A static deployment will need the separate Node API behind `/api`.
 
-## Community fallback engine
+## Community tracking
 
-This milestone adds an optional estimate input to the assessment engine. The browser does not collect, send or store passenger locations. There is no live contribution endpoint yet. Run `node --test tests/community.test.ts` on Node 24 for synthetic replays.
+Choose a journey and confirm you are riding the first train. **Start sharing** requests location access on HTTPS or localhost. GPS is off by default. Leave the page visible. Denying access does not affect ordinary railway checks. **Stop sharing**, leaving the page, opening the simulator, pausing monitoring or changing the connection ends the watch. It also ends on confirmed arrival or when monitoring ends.
+
+The browser keeps up to 30 minutes of GPS observations in memory. Coordinates stay on the device. After two qualifying station visits it sends a dated train ID, the scheduled time at the last stop, observation time, inferred delay and random session ID to the same-origin `/api/community` endpoint. This can reveal train progress. The server returns only combined timing, session count and confidence for downstream stops, including when a different passenger is connecting to the train. It accepts a single session with low confidence.
+
+Reports live in one Node process. Stopping requests withdrawal, and reports expire after two minutes even if withdrawal fails. Other pages recheck every 30 seconds. No cross-instance storage, account verification or protection against fabricated sessions is implemented. Treat this as a prototype. The browser uses the location estimate only when an official estimate is unavailable or stale.
 
 The estimator needs the complete dated train run, station coordinates and session observations. It looks for movement between successive scheduled stops before the interchange. It cannot estimate a departure at the origin or prove which train a device is on. One valid session gives low confidence. Multiple consistent sessions give moderate confidence. Counts represent sessions, not verified passengers.
 
@@ -53,11 +57,12 @@ These thresholds are prototype assumptions. Observations can be sparse or mislea
 The example starts with a seven-minute delay. The passenger has five minutes left for a five-minute walk and one minute of boarding time. The 18:22 service gives them nine minutes to spare.
 
 1. Reduce the first delay to three minutes. The connection has three minutes spare.
-2. Reset and delay the airport train by six minutes. The connection depends on that delay holding.
-3. Select an old update. The next train is shown without claiming the passenger can reach it.
-4. Cancel the connection. A confirmed cancellation takes precedence over uncertain timing.
+2. Reset, then select **Connecting train outage** under **Official updates**. With no reports, the connection is uncertain.
+3. Switch **Simulated GPS reports** to one rider, then three riders. The delay estimate is ten minutes. Watch the confidence and margin change. The connection still depends on an unconfirmed delay.
+4. Select **Both trains updated** to restore official timing. Choose **First train outage** to try an eight-minute inbound delay.
+5. Cancel the connection. A confirmed cancellation takes precedence over uncertain timing.
 
-Choose **Simulator** to use a fixed clock and illustrative times and tracks. The simulator does not generate journey alerts. Server-side monitoring, notifications outside the page and AWS hosting are pending.
+The simulator runs synthetic observations through the same estimator without using real GPS or posting reports. It uses a fixed clock and illustrative times and tracks. It does not generate journey alerts. Server-side monitoring, notifications outside the page and AWS hosting are pending.
 
 ## Railway API
 

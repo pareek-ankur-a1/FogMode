@@ -30,7 +30,7 @@ const labels = ['From', 'Change at', 'To']
 const sample = ['TPE', 'TKL', 'LEN']
 type Search = { from: Station, via: Station, to: Station, date: string }
 
-export function Planner() {
+export function Planner({visible}:{visible:boolean}) {
   const { data, failure } = useList<Station>('/api/stations')
   const [fields, setFields] = useState(['','',''])
   const [date, setDate] = useState(() => localDate(Date.now()))
@@ -86,12 +86,12 @@ export function Planner() {
         </div>
       </form>
     </article>
-    {search && <Picker key={revision} {...search}/>}
+    {search && <Picker key={revision} {...search} visible={visible}/>}
     <footer>Helsinki time · Scheduled services and planned tracks from <a href="https://www.digitraffic.fi/en/railway-traffic/">Fintraffic / Digitraffic</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></footer>
   </main>
 }
 
-function Picker({from,via,to,date}: Search) {
+function Picker({from,via,to,date,visible}: Search & {visible:boolean}) {
   const [inbound, chooseFirst] = useState<Selection>()
   const [outbound, chooseSecond] = useState<Selection>()
   const first = inbound?.leg
@@ -105,7 +105,7 @@ function Picker({from,via,to,date}: Search) {
     }}/>}
     {first && second && inbound && outbound ? <>
       <Selected leg={second} from={via} to={to} edit={()=>chooseSecond(undefined)}/>
-      <Assessment first={inbound} second={outbound} station={name(via)} destination={name(to)}
+      <Assessment visible={visible} first={inbound} second={outbound} station={name(via)} destination={name(to)}
         update={(a,b)=>{chooseFirst(a); chooseSecond(b)}}/>
     </> : <section>
       <small>{first ? '02 · Connecting train' : '01 · First train'}</small>

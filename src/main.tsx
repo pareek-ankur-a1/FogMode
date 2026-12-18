@@ -1,23 +1,10 @@
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { assess } from './connection'
+import { initial, simulate } from './simulation'
 import { Planner } from './Planner'
-import { estimateWalk } from './walk'
+import { time, duration } from './journey'
 import './style.css'
 import './planner.css'
-
-const minute = 60000
-const six = Date.parse('2026-12-17T16:00:00Z')
-const now = six - 2 * minute
-const formatter = new Intl.DateTimeFormat('en-GB', {
-  hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Helsinki'
-})
-const time = (at: number) => formatter.format(at)
-const service = (offset: number, track: string) => ({
-  id: 'I-' + offset, scheduled: six + offset * minute, track: track || 'unknown',
-  walkMinutes: estimateWalk('TKL','2',track).minutes
-})
-const initial = { inbound: 7, outbound: 0, extra: 0, track:'5', feed: 'Fresh', cancelled: false }
 
 function App() {
   const [simulation, switchMode] = useState(false)
@@ -29,29 +16,20 @@ function App() {
         <button aria-pressed={simulation} onClick={()=>switchMode(true)}>Simulator</button>
       </nav>
     </div></header>
-    <div hidden={simulation}><Planner /></div>
+    <div hidden={simulation}><Planner visible={!simulation}/></div>
     {simulation && <Simulator />}
   </>
 }
 
 function Simulator() {
   const [settings, set] = useState(initial)
-  const { inbound, outbound, extra, track, feed, cancelled } = settings
-  const arrival = six + inbound * minute
-  const { main, state, backup, nextScheduled, stale } = assess({
-    now, arrival, updatedAt: feed === 'Fresh' ? now : now - 6 * minute,
-    extraMinutes: extra,
-    connection: {...service(12,track), estimated: six + (12 + outbound) * minute, cancelled},
-    alternatives: [22,32,42].map(offset=>service(offset,'5'))
-  })
-  const next = backup ?? (stale ? nextScheduled : undefined)
-  const margin = main.margin!
-  const walk = main.walkMinutes + extra
+  const { track, feed, cancelled, riders } = settings
+  const {inbound,outbound,state,margin,backup,alternative,allowance,walk} = simulate(settings)
+  const source = feed==='Outgoing' ? outbound : inbound
+  const report = source.community
   const message = cancelled ? 'The airport train has been cancelled.'
-    : stale ? 'Last report 6 minutes ago. Check the station board.'
-    : margin < 0 ? 'You need ' + (walk + 1) + ' min to transfer. You have ' + (walk + 1 + margin) + ' min.'
-    : arrival > main.scheduledDeadline ? 'You’re relying on the airport train leaving late.'
-    : 'Arrive by ' + time(main.deadline) + ' to make your connection.'
+    : margin == null ? 'Last report 6 minutes ago. Check the station board.'
+    : duration(margin*60000) + (margin<0?' short':' spare') + ' after walking and boarding.'
   const sliders = [
     ['inbound', 'First train delay', 12], ['outbound', 'Airport train delay', 9],
     ['extra', 'Extra walking time', 8]
@@ -70,22 +48,33 @@ function Simulator() {
             <small>Connection at Tikkurila</small>
             <h2 data-state={state}>{state}</h2>
             <p>{message}</p>
+            {report && <p>Includes {duration(allowance)} of caution.</p>}
           </section>
           <section className="trip">
             <div className="stop">
-              <b>{time(arrival)}</b><div><strong>From Tampere</strong><p>{stale ? 'Last estimate' : 'Arrival'} · Track 2</p></div>
-              {inbound > 0 && <em>+{inbound} min</em>}
+              <b>{time(inbound.at)}</b><div><strong>From Tampere</strong><p>{inbound.label} · Track 2</p></div>
+              {inbound.label==='Community' ? <em>+8 min</em> : settings.inbound>0 && <em>+{settings.inbound} min</em>}
             </div>
-            <div className="walk">{walk} min walk &nbsp; + &nbsp; 1 min to board</div>
+            <div className="walk">{walk.minutes} min walk &nbsp; + &nbsp; 1 min to board</div>
             <div className="stop">
-              <b>{time(main.departure)}</b><div><strong>I · Helsinki Airport</strong><p>Departure · Track {main.track}</p></div>
-              {cancelled ? <em>Cancelled</em> : outbound > 0 && <em>+{outbound} min</em>}
+              <b>{time(outbound.at)}</b><div><strong>I · Helsinki Airport</strong><p>{outbound.label} · Track {track || 'unknown'}</p></div>
+              {cancelled ? <em>Cancelled</em> : outbound.label==='Community' ? <em>+10 min</em> : settings.outbound>0 && <em>+{settings.outbound} min</em>}
             </div>
           </section>
+          <section className="sharing" aria-live="polite">
+            <small>Simulation · Timing source</small>
+            <h3>{cancelled ? 'Official cancellation' : report ? 'Community estimate' :
+              feed==='Fresh' ? 'Official estimates' : 'Waiting for reports'}</h3>
+            <p>{report ? report.contributors + ' simulated rider' + (report.contributors===1?'':'s') +
+              ' · ' + report.confidence + ' confidence · observed ' + time(report.observedAt)
+              : feed==='Fresh' ? 'Current railway updates take priority.' : 'Check station boards.'}</p>
+            {report && feed==='Outgoing' && <p>Do not rely on an unconfirmed departure delay.</p>}
+          </section>
           <section className="backup" aria-live="polite">
-            <small>{stale ? 'Next scheduled service' : 'Backup service'}</small>
-            {next ? <><h3>{time(next.departure)} &nbsp; I · Helsinki Airport</h3>
-              <p>Track {next.track} · {next.walkMinutes + extra} min walk · {stale ? 'Reachability unknown' : next.margin + ' min spare after boarding'}</p></> :
+            <small>{backup ? 'Backup service' : 'Next scheduled service'}</small>
+            {alternative ? <><h3>{time(alternative.departure.scheduled)} &nbsp; I · Helsinki Airport</h3>
+              <p>Track {alternative.departure.plannedTrack} · {backup?.margin!=null ?
+                backup.walkMinutes + ' min walk · ' + duration(backup.margin*60000) + ' spare after boarding' : 'Reachability unknown'}</p></> :
               <p>No reachable service in this sample.</p>}
           </section>
         </article>
@@ -104,12 +93,21 @@ function Simulator() {
               <option value="">Unknown track</option>
             </select>
           </label>
-          <label>First train updates
+          <label>Official updates
             <select value={feed} onChange={e=>set({...settings,feed:e.target.value})}>
-              <option value="Fresh">Updated just now</option>
-              <option value="Stale">Last update 6 min ago</option>
+              <option value="Fresh">Both trains updated</option>
+              <option value="Stale">First train outage</option>
+              <option value="Outgoing">Connecting train outage</option>
             </select>
           </label>
+          <label>Simulated GPS reports
+            <select value={riders} onChange={e=>set({...settings,riders:Number(e.target.value)})}>
+              <option value="0">No riders</option>
+              <option value="1">1 rider</option>
+              <option value="3">3 riders</option>
+            </select>
+          </label>
+          <p className="demo-note">Simulated riders report an 8 min inbound or 10 min outbound delay. No device GPS used.</p>
           <label className="check"><input type="checkbox" checked={cancelled}
             onChange={e=>set({...settings,cancelled:e.target.checked})}/>Cancel connecting train</label>
         </aside>

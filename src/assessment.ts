@@ -44,8 +44,10 @@ function evidence(selection: Selection, side: 'arrival' | 'departure', now: numb
   return {at, label, uncertain:age > 3*minute, buffer}
 }
 
+export type TimingReading = ReturnType<typeof evidence> & {community?:CommunityEstimate}
+
 function chooseTiming(selection:Selection, side:'arrival'|'departure', now:number,
-  estimates:CommunityEstimate[]) {
+  estimates:CommunityEstimate[]):TimingReading {
   const official = evidence(selection,side,now)
   const stop = selection.leg[side]
   if (selection.leg.cancelled || stop.cancelled || stop.actual != null ||
@@ -81,8 +83,7 @@ export function evaluateSelection(first: Selection, second: Selection, preferenc
   const discount = Math.min(Math.max(0, outbound.at - departure.scheduled), outbound.buffer * minute)
   const result = assess({
     now, arrival:inbound.at + inbound.buffer * minute, actualArrival:arrival.actual ?? undefined,
-    updatedAt:inbound.uncertain ? undefined :
-      'community' in inbound ? inbound.community.observedAt : first.fetchedAt,
+    updatedAt:inbound.uncertain ? undefined : inbound.community?.observedAt ?? first.fetchedAt,
     extraMinutes:0, connection:{...asDeparture(second.leg), estimated:outbound.at - discount},
     alternatives:later.map(t => ({...asDeparture(t),
       estimated:Math.min(t.departure.estimated ?? Infinity,t.departure.scheduled)}))

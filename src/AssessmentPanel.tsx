@@ -1,10 +1,12 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { evaluateSelection, updateSelection, type Selection } from './assessment'
+import { evaluateSelection, updateSelection, type Selection, type TimingReading } from './assessment'
 import { duration, localDate, time, transfer } from './journey'
 import { type WalkPreference } from './walk'
 import { advance, observation, pollInterval, type Monitor } from './monitor'
+import { Sharing, useReports } from './Sharing'
 
 type Props = {
+  visible: boolean
   first: Selection
   second: Selection
   station: string
@@ -23,24 +25,26 @@ async function refresh(item: Selection, side: 'arrival'|'departure', signal: Abo
   }
 }
 
-function Timing({item,side,label}: {item:Selection,side:'arrival'|'departure',label:string}) {
+function Timing({item,side,reading}: {item:Selection,side:'arrival'|'departure',reading:TimingReading}) {
   const stop = item.leg[side]
-  const at = stop.actual ?? stop.estimated
+  const report = reading.community
+  const at = report?.at ?? stop.actual ?? stop.estimated
   const delta = at == null ? 0 : at - stop.scheduled
   const timing = at == null ? time(stop.scheduled) : time(at)
   return <div>
     <small>{side} · {item.leg.label}</small>
-    <h3>{item.leg.cancelled ? 'Cancelled' : stop.unknownDelay && !stop.actual ? 'Unknown' : timing}</h3>
-    <p>{label}{delta !== 0 && !item.leg.cancelled && ' · ' + duration(delta) + (delta > 0 ? ' late' : ' early')}</p>
+    <h3>{item.leg.cancelled ? 'Cancelled' : stop.unknownDelay && !stop.actual && !report ? 'Unknown' : timing}</h3>
+    <p>{reading.label}{delta !== 0 && !item.leg.cancelled && ' · ' + duration(delta) + (delta > 0 ? ' late' : ' early')}</p>
+    {report && <p className="source">{report.confidence} confidence · {report.contributors} {report.contributors===1?'session':'sessions'} · observed {time(report.observedAt)}</p>}
     <p>Scheduled {time(stop.scheduled)} · Track {stop.plannedTrack || 'unknown'}</p>
-    <p>Fetched {time(item.fetchedAt)}</p>
-    {stop.estimated != null && stop.actual == null && <p>Estimate seen since {time(item.observedAt)}</p>}
-    {item.failed && <p role="alert">Refresh failed. Showing last data.</p>}
+    <p>Official data fetched {time(item.fetchedAt)}</p>
+    {!report && stop.estimated != null && stop.actual == null && <p>Estimate seen since {time(item.observedAt)}</p>}
+    {item.failed && <p role="alert">Official refresh failed.</p>}
   </div>
 }
 
-export function Assessment({first,second,station,destination,update}: Props) {
-  const [preference,setPreference] = useState<WalkPreference>('standard')
+export function Assessment({first,second,station,destination,update,visible}: Props) {
+  const [preference,setPreference] = useState<Exclude<WalkPreference,object>>('standard')
   const [now,setNow] = useState(Date.now)
   const [busy,setBusy] = useState(false)
   const [paused,setPaused] = useState(false)
@@ -73,7 +77,9 @@ export function Assessment({first,second,station,destination,update}: Props) {
     setLastCheck(completed)
     setBusy(false)
   }
-  const result = useMemo(()=>evaluateSelection(first,second,preference,now),[first,second,preference,now])
+  const ended = monitor?.journey === first.leg.id+'/'+second.leg.id && !!monitor.stopped
+  const {estimates,recheck} = useReports(first,second,!paused && !ended)
+  const result = useMemo(()=>evaluateSelection(first,second,preference,now,estimates),[first,second,preference,now,estimates])
   const event = useMemo(()=>observation(first,second,result,now),[first,second,result,now])
   const current = monitor?.journey === event.journey ? monitor : undefined
   const stopped = current?.stopped
@@ -114,13 +120,14 @@ export function Assessment({first,second,station,destination,update}: Props) {
       <small>{transfer(first.leg,second.leg)} scheduled transfer · {station}</small>
       <h2 data-state={state}>{margin != null && projected ? 'Projected · ' : ''}{state}</h2>
       <p>{explanation}</p>
-      {margin != null && allowance > 0 && <p>Includes {duration(allowance)} of caution for aging estimates.</p>}
+      {result.community && <p>Community estimate in use. Confirm the timing at the station.</p>}
+      {margin != null && allowance > 0 && <p>Includes {duration(allowance)} of caution for {result.community?'community timing':'aging estimates'}.</p>}
       {margin != null && margin >= 0 && reliesOnDelay && <p>Depends on the second train leaving late.</p>}
     </section>
     <section>
       <div className="timings">
-        <Timing item={first} side="arrival" label={result.inbound.label}/>
-        <Timing item={second} side="departure" label={result.outbound.label}/>
+        <Timing item={first} side="arrival" reading={result.inbound}/>
+        <Timing item={second} side="departure" reading={result.outbound}/>
       </div>
       <div className="walk-settings">
         <div aria-live="polite">
@@ -130,7 +137,7 @@ export function Assessment({first,second,station,destination,update}: Props) {
         </div>
         <label>Walking preference
           <select value={typeof preference === 'number' ? 'custom' : preference}
-            onChange={e=>setPreference(e.target.value === 'custom' ? walk : e.target.value as WalkPreference)}>
+            onChange={e=>setPreference(e.target.value === 'custom' ? walk : e.target.value as typeof preference)}>
             <option value="standard">Standard</option>
             <option value="luggage">Heavy luggage (+2 min)</option>
             <option value="extra">Extra time (+3 min)</option>
@@ -169,6 +176,9 @@ export function Assessment({first,second,station,destination,update}: Props) {
       </> : <p>{second.failed ? 'Refresh to check alternatives.' :
         'No suitable later service found for ' + localDate(second.leg.departure.scheduled) + '. Try the next day.'}</p>}
     </section>}
+    {visible && !paused && !stopped && first.leg.arrival.actual == null &&
+      !first.leg.cancelled && !second.leg.cancelled && second.leg.departure.actual == null &&
+      <Sharing key={event.journey} item={first} recheck={recheck}/>}
     <section className="notices">
       <small>Journey alerts</small>
       <div role="log" aria-label="Journey alerts">

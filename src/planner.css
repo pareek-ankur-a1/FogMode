@@ -58,3 +58,8 @@ nav [aria-pressed=true],.primary { background:#153e33; color:white }
 .notice time { font-size:14px; color:#536c60 }
 .notice:first-child strong { color:#145a42 }
 .notices > p { margin-top:8px }
+.sharing { background:#f3f6ef; border-top:1px solid #dce5da }
+.sharing p,.demo-note { margin-top:8px }
+.sharing .check { border:0; padding:0; margin-top:16px }
+.sharing button:disabled { cursor:not-allowed }
+.source { color:#18553d; font-weight:600 }

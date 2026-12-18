@@ -1,8 +1,8 @@
 import type { stations, trains } from '../server/railway.ts'
 
-type Train = ReturnType<typeof trains>[number]
+export type Train = ReturnType<typeof trains>[number]
 type Stop = Train['stops'][number]
-type Station = ReturnType<typeof stations>[number]
+export type Station = ReturnType<typeof stations>[number]
 type Point = { latitude:number, longitude:number }
 export type Fix = Point & {
   trainId:string
@@ -25,6 +25,19 @@ export type CommunityEstimate = {
 
 const minute = 60000
 export const observationLifetime = 2 * minute
+export type Progress = {delay:number, at:number, anchor:number}
+
+export function consensus(samples: Progress[]) {
+  if (!samples.length) return
+  const centre = median(samples.map(s=>s.delay))
+  const agreed = samples.filter(s=>Math.abs(s.delay-centre)<=minute)
+  const delays = agreed.map(s=>s.delay)
+  if (agreed.length <= samples.length/2 || Math.max(...delays)-Math.min(...delays) > minute) return
+  return {
+    delay:median(delays), observedAt:Math.min(...agreed.map(s=>s.at)),
+    contributors:agreed.length, confidence:agreed.length === 1 ? 'low' as const : 'moderate' as const
+  }
+}
 const radians = Math.PI / 180
 function metres(a:Point,b:Point) {
   const lat = Math.sin((b.latitude - a.latitude)*radians/2)
@@ -43,6 +56,16 @@ function median(values:number[]) {
 // A fixed pair of consecutive station visits supplies direction and a delay sample.
 export function estimateCommunity(train:Train, target:Stop, stations:Station[], fixes:Fix[],
   now:number):CommunityEstimate | undefined {
+  const vote = consensus(stationProgress(train,target,stations,fixes,now) ?? [])
+  if (!vote || target.scheduled + vote.delay <= now) return
+  return {
+    trainId:train.id, station:target.station, type:target.type, scheduled:target.scheduled,
+    at:target.scheduled+vote.delay, observedAt:vote.observedAt,
+    contributors:vote.contributors, confidence:vote.confidence
+  }
+}
+
+export function stationProgress(train:Train, target:Stop, stations:Station[], fixes:Fix[], now:number) {
   const index = train.stops.findIndex(s=>s.station===target.station &&
     s.type===target.type && s.scheduled===target.scheduled)
   if (index < 0 || train.cancelled || target.cancelled || target.actual != null ||
@@ -75,7 +98,7 @@ export function estimateCommunity(train:Train, target:Stop, stations:Station[], 
     groups.set(key,group)
   }
 
-  const samples: {delay:number, at:number}[] = []
+  const samples: Progress[] = []
   for (const group of groups.values()) {
     const ordered = group.sort((a,b)=>a.at-b.at)
     const latest = ordered.at(-1)!
@@ -99,18 +122,7 @@ export function estimateCommunity(train:Train, target:Stop, stations:Station[], 
     // Reject implausible dates and large timetable jumps between adjacent stops.
     if (delay < -2*minute || delay > 180*minute ||
         Math.abs(delay - (prior.at-previous.end)) > 10*minute) continue
-    samples.push({delay:Math.max(0,delay),at:arrival.at})
+    samples.push({delay:Math.max(0,delay),at:arrival.at,anchor:visits[anchor].end})
   }
-  if (!samples.length) return
-  const centre = median(samples.map(s=>s.delay))
-  const agreed = samples.filter(s=>Math.abs(s.delay-centre)<=minute)
-  const delays = agreed.map(s=>s.delay)
-  if (agreed.length <= samples.length/2 || Math.max(...delays)-Math.min(...delays) > minute) return
-  const at = target.scheduled + median(delays)
-  if (at <= now) return
-  return {
-    trainId:train.id, station:target.station, type:target.type, scheduled:target.scheduled,
-    at, observedAt:Math.min(...agreed.map(s=>s.at)), contributors:agreed.length,
-    confidence:agreed.length === 1 ? 'low' : 'moderate'
-  }
+  return samples
 }

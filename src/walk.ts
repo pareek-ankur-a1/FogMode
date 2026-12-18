@@ -1,5 +1,5 @@
 // A numeric preference overrides the entire walk, including for alternatives.
-export type WalkPreference = 'standard' | 'luggage' | 'extra' | number
+export type WalkPreference = 'standard' | 'luggage' | 'extra' | number | {extraMinutes:number}
 
 // Each group represents one platform on HSL's station maps (sources in README).
 // Durations are planning assumptions, not measured or official minimum times.
@@ -12,7 +12,7 @@ export function estimateWalk(station: string, from: string | null, to: string | 
   preference: WalkPreference = 'standard') {
   if (typeof preference === 'number')
     return {minutes:preference, reason:'Your custom walk applies to all trains.'}
-  const extra = { standard:0, luggage:2, extra:3 }[preference]
+  const extra = typeof preference === 'object' ? preference.extraMinutes : { standard:0, luggage:2, extra:3 }[preference]
   const estimate = (base: number, reason: string) => ({
     minutes:base + extra,
     reason:extra ? reason + ' · ' + base + ' min + ' + extra + ' min extra' : reason
