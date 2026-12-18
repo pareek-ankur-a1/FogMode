@@ -1,10 +1,8 @@
 import type { RequestListener } from 'node:http'
-import { createApi } from './api.ts'
 import { createReports } from './community.ts'
 import { dynamoReports } from './dynamo.ts'
-import { ZodError } from 'zod'
+import { createDispatch, maxBody } from './dispatch.ts'
 
-const api = createApi()
 function reportStore() {
   const table = process.env.FOG_REPORTS_TABLE
   if (table) return dynamoReports(table)
@@ -12,45 +10,24 @@ function reportStore() {
   setInterval(()=>local.expire(Date.now()),15000).unref()
   return local
 }
-const reports = reportStore()
-const origin = 'http://127.0.0.1:3001'
+const dispatch = createDispatch(reportStore())
 
-export const handleApi: RequestListener = async (req, res) => {
-  res.setHeader('Content-Type', 'application/json; charset=utf-8')
-  res.setHeader('Cache-Control', 'no-store')
-  try {
-    const url = new URL(req.url ?? '/', origin)
-    if (url.pathname === '/api/community') {
-      if (req.method === 'GET') {
-        res.end(JSON.stringify({data:await reports.read(url.searchParams,Date.now())}))
-        return
-      }
-      if (req.method === 'POST') {
-        if (req.headers['content-type'] !== 'application/json' ||
-          (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) {
-          res.writeHead(403).end()
-          return
+export const handleApi:RequestListener = async (req,res)=>{
+  const response = await dispatch({
+    path:req.url ?? '/',method:req.method ?? '',headers:req.headers,
+    body:async ()=>{
+      const chunks:Buffer[] = []
+      let length = 0
+      for await (const chunk of req.iterator({destroyOnReturn:false})) {
+        length += chunk.length
+        if (length > maxBody) {
+          req.resume()
+          return Buffer.alloc(maxBody+1)
         }
-        let text = ''
-        for await (const chunk of req) {
-          text += chunk
-          if (text.length>512) { res.writeHead(413).end(); return }
-        }
-        res.writeHead(await reports.submit(JSON.parse(text),Date.now())).end()
-        return
+        chunks.push(chunk)
       }
-      res.writeHead(405,{Allow:'GET, POST'}).end()
-      return
+      return Buffer.concat(chunks)
     }
-    if (req.method !== 'GET') {
-      res.writeHead(405, { Allow: 'GET' }).end(JSON.stringify({ error: 'GET only' }))
-      return
-    }
-    const { status, body } = await api(url)
-    res.writeHead(status).end(JSON.stringify(body))
-  } catch (error) {
-    if (error instanceof ZodError || error instanceof SyntaxError)
-      res.writeHead(400).end(JSON.stringify({ error: 'Invalid request' }))
-    else res.writeHead(503).end(JSON.stringify({ error: 'Service temporarily unavailable' }))
-  }
+  })
+  res.writeHead(response.statusCode,response.headers).end(response.body)
 }

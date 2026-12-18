@@ -1,7 +1,54 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "Fog Mode community delay observations",
+  "Transform": "AWS::Serverless-2016-10-31",
+  "Description": "Fog Mode Finland railway API and community observations",
   "Resources": {
+    "Gateway": {
+      "Type": "AWS::Serverless::HttpApi",
+      "Properties": {
+        "StageName": "$default",
+        "DefaultRouteSettings": {"ThrottlingBurstLimit": 20, "ThrottlingRateLimit": 10}
+      }
+    },
+    "RailwayApi": {
+      "Type": "AWS::Serverless::Function",
+      "Properties": {
+        "CodeUri": "../.aws-sam/api/",
+        "Handler": "index.handler",
+        "Runtime": "nodejs24.x",
+        "MemorySize": 256,
+        "Timeout": 15,
+        "Environment": {"Variables": {"FOG_REPORTS_TABLE": {"Ref": "Reports"}}},
+        "Policies": [{
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": ["dynamodb:PutItem", "dynamodb:DeleteItem"],
+              "Resource": {"Fn::GetAtt": ["Reports", "Arn"]}
+            },
+            {
+              "Effect": "Allow",
+              "Action": "dynamodb:Query",
+              "Resource": {"Fn::Sub": "${Reports.Arn}/index/ByTrain"}
+            }
+          ]
+        }],
+        "Events": {
+          "Read": {
+            "Type": "HttpApi",
+            "Properties": {"ApiId": {"Ref": "Gateway"}, "Path": "/api/{proxy+}", "Method": "GET", "PayloadFormatVersion": "2.0"}
+          },
+          "ReadReports": {
+            "Type": "HttpApi",
+            "Properties": {"ApiId": {"Ref": "Gateway"}, "Path": "/api/community", "Method": "GET", "PayloadFormatVersion": "2.0"}
+          },
+          "Report": {
+            "Type": "HttpApi",
+            "Properties": {"ApiId": {"Ref": "Gateway"}, "Path": "/api/community", "Method": "POST", "PayloadFormatVersion": "2.0"}
+          }
+        }
+      }
+    },
     "Reports": {
       "Type": "AWS::DynamoDB::Table",
       "Properties": {
@@ -25,6 +72,7 @@
     }
   },
   "Outputs": {
+    "ApiUrl": {"Value": {"Fn::Sub": "https://${Gateway}.execute-api.${AWS::Region}.${AWS::URLSuffix}/api"}},
     "ReportsTable": {"Value": {"Ref": "Reports"}},
     "ReportsArn": {"Value": {"Fn::GetAtt": ["Reports", "Arn"]}}
   }

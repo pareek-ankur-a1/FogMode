@@ -44,9 +44,19 @@ The browser keeps up to 30 minutes of GPS observations in memory. Coordinates st
 
 Stopping requests withdrawal. Other pages recheck every 30 seconds. The browser uses the location estimate only when an official estimate is unavailable or stale. Sessions are anonymous and can be fabricated. Treat this as a prototype.
 
-### Shared reports on AWS
+### AWS backend
 
-By default, reports live in one Node process. For shared storage, deploy [the reports stack](infra/reports.json) with CloudFormation in `ap-southeast-2`. Set the server's `FOG_REPORTS_TABLE` to the stack's `ReportsTable` output and `AWS_REGION` to `ap-southeast-2`. For local AWS access set `AWS_PROFILE=hackathon`. The server role needs `dynamodb:PutItem` and `dynamodb:DeleteItem` on the table and `dynamodb:Query` on its `/index/ByTrain` ARN. The table uses on-demand billing. Running the default tests uses a local emulator without an AWS account.
+Local development keeps reports in one Node process by default. Tests use a local DynamoDB emulator without AWS credentials. Lambda requires a shared table. The [SAM template](infra/reports.json) provisions the on-demand table, a Node.js 24 function and an HTTP API. The function can write and delete reports and query the ByTrain index. It uses the same request validation as the local server.
+
+Run `npm run build:api` to bundle the function locally. For deployment, install the AWS SAM CLI and configure the hackathon AWS profile. From the repository root run the following commands. Review the change set before confirming. Deployment creates billable resources and public endpoints. The gateway targets 10 requests per second per route with bursts of 20. Throttling does not cap spending or authenticate contributors.
+
+```sh
+npm run build:api
+sam validate --lint --template-file infra/reports.json --region ap-southeast-2 --profile hackathon
+sam deploy --template-file infra/reports.json --stack-name fog-mode --region ap-southeast-2 --profile hackathon --resolve-s3 --capabilities CAPABILITY_IAM --confirm-changeset
+```
+
+Open the CloudFormation stack outputs and append `/stations` to `ApiUrl` to check the deployed API. The frontend still needs hosting with same-origin routing for `/api/*`. To connect the local server to the deployed table, set server environment variables `FOG_REPORTS_TABLE` to the ReportsTable output, `AWS_REGION=ap-southeast-2` and `AWS_PROFILE=hackathon` before startup.
 
 Each session has one row. Conditional writes reject older or repeated observations. The ByTrain index groups observations by dated train and time. Index updates can lag briefly after submission or withdrawal. Queries ignore observations older than two minutes even though [DynamoDB TTL cleanup](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html) can take days. If a query exceeds 500 fresh reports or returns a partial page, Fog Mode withholds the estimate to avoid counting an incomplete majority. A database outage leaves the railway API available.
 
