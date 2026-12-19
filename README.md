@@ -1,5 +1,7 @@
 # Fog Mode
 
+[Open Fog Mode](https://main.d7k869l2pzuqi.amplifyapp.com/) · [Try the simulator](https://main.d7k869l2pzuqi.amplifyapp.com/#/simulator)
+
 Fog Mode helps passengers check a two-train connection in Finland. It accounts for delays, walking between platforms and boarding time, then suggests a later train when available.
 
 [Planner preview](docs/planner.png) · [Trip overview](docs/overview.png) · [Mobile overview](docs/mobile-overview.png)
@@ -88,7 +90,7 @@ sam validate --lint --template-file infra/reports.json --region ap-southeast-2 -
 sam deploy --template-file infra/reports.json --stack-name fog-mode --region ap-southeast-2 --profile hackathon --resolve-s3 --capabilities CAPABILITY_IAM --confirm-changeset
 ```
 
-Open the CloudFormation stack outputs and append `/stations` to `ApiUrl` to check the deployed API. The frontend still needs hosting with same-origin routing for `/api/*`. To connect the local server to the deployed table, set server environment variables `FOG_REPORTS_TABLE` to the ReportsTable output, `AWS_REGION=ap-southeast-2` and `AWS_PROFILE=hackathon` before startup.
+Open the CloudFormation stack outputs and append `/stations` to `ApiUrl` to check the deployed API. To connect the local server to the deployed table, set server environment variables `FOG_REPORTS_TABLE` to the ReportsTable output, `AWS_REGION=ap-southeast-2` and `AWS_PROFILE=hackathon` before startup.
 
 #### Update the existing Sydney stack
 
@@ -142,7 +144,13 @@ The example starts with a seven-minute delay. The passenger has five minutes lef
 4. Select **Both trains updated** to restore official timing. Choose **First train outage** to try an eight-minute inbound delay.
 5. Cancel the connection. A confirmed cancellation takes precedence over uncertain timing.
 
-The simulator runs synthetic observations through the same estimator without using real GPS or posting reports. It uses a fixed clock and illustrative times and tracks. It does not generate journey alerts. Public frontend hosting is pending.
+The simulator runs synthetic observations through the same estimator without using real GPS or posting reports. It uses a fixed clock and illustrative times and tracks. It does not generate journey alerts.
+
+## Publish the website
+
+AWS Amplify Hosting serves the frontend in Sydney. A 200 rewrite sends `/api/<*>` to the stack's `ApiUrl` followed by `/<*>`. Update that rule if the gateway changes. The Amplify app is managed separately from the SAM stack. Git pushes do not publish the website.
+
+To update the existing live site, run `npm ci` and `npm test` from the repository root, then run `./scripts/publish-site.ps1` in Windows PowerShell with the hackathon AWS profile. The script builds the site, uploads the public files and waits for Amplify. Verify the example route and simulator after publishing.
 
 ## Railway API
 
