@@ -58,6 +58,38 @@ sam deploy --template-file infra/reports.json --stack-name fog-mode --region ap-
 
 Open the CloudFormation stack outputs and append `/stations` to `ApiUrl` to check the deployed API. The frontend still needs hosting with same-origin routing for `/api/*`. To connect the local server to the deployed table, set server environment variables `FOG_REPORTS_TABLE` to the ReportsTable output, `AWS_REGION=ap-southeast-2` and `AWS_PROFILE=hackathon` before startup.
 
+#### Update the existing Sydney stack
+
+The hackathon deployment uses a private S3 bucket and a dedicated CloudFormation execution role. Automatic SAM bucket creation failed during the first deployment. For this stack, use the steps below instead of creating another bucket. Get the bucket name from the stack's processed template under the Lambda function's `Code.S3Bucket`. Set `FOG_ARTIFACT_BUCKET` in PowerShell to that name. Never use the deployment role for application requests.
+
+```powershell
+$env:AWS_PROFILE = 'hackathon'
+$env:AWS_REGION = 'ap-southeast-2'
+if (!$env:FOG_ARTIFACT_BUCKET) { throw 'Set FOG_ARTIFACT_BUCKET to the existing private bucket' }
+$role = aws cloudformation describe-stacks --stack-name fog-mode --query 'Stacks[0].RoleARN' --output text
+if ($LASTEXITCODE -or $role -notlike '*/FogModeSydneyDeployment') { throw 'Check the project and stack role' }
+npm.cmd run build:api
+if ($LASTEXITCODE) { throw 'Lambda build failed' }
+aws cloudformation package --template-file infra/reports.json --s3-bucket $env:FOG_ARTIFACT_BUCKET --output-template-file .aws-sam/packaged.yaml
+if ($LASTEXITCODE) { throw 'Packaging failed' }
+aws cloudformation deploy --stack-name fog-mode --template-file .aws-sam/packaged.yaml --role-arn $role --capabilities CAPABILITY_IAM --no-execute-changeset
+```
+
+Review the proposed changes in the CloudFormation console before executing the change set. New resource types or replacements may need additional deployment permissions. Wait for the stack update to complete before testing.
+
+#### Verify a deployment
+
+Run these commands in PowerShell from the repository root. They read the API URL from the [Sydney CloudFormation stack](https://ap-southeast-2.console.aws.amazon.com/cloudformation/home?region=ap-southeast-2#/stacks) and exercise the deployed routes.
+
+```powershell
+$api = aws cloudformation describe-stacks --stack-name fog-mode --profile hackathon --region ap-southeast-2 --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue | [0]" --output text
+npm.cmd run smoke:api -- $api
+```
+
+The live check requests stations, both example timetables for today's Helsinki date, individual train details and an invalid search. The railway check depends on Digitraffic availability and scheduled services. A separate check writes one synthetic observation for a fictional 2099 train, checks duplicate rejection and the aggregate, then requests withdrawal and verifies removal. No GPS data is used. These requests consume AWS resources. The regular `npm test` suite stays offline.
+
+In CloudFormation, open **fog-mode → Resources** to inspect the Lambda function, HTTP API and reports table. For an existing private deployment bucket in Sydney, replace `--resolve-s3` with `--s3-bucket <bucket-name>` in the deploy command. Keep all four S3 Block Public Access settings enabled. The API is publicly accessible, so use sample data for demos and monitor AWS usage. The dashboard budget does not enforce a spending limit.
+
 Each session has one row. Conditional writes reject older or repeated observations. The ByTrain index groups observations by dated train and time. Index updates can lag briefly after submission or withdrawal. Queries ignore observations older than two minutes even though [DynamoDB TTL cleanup](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html) can take days. If a query exceeds 500 fresh reports or returns a partial page, Fog Mode withholds the estimate to avoid counting an incomplete majority. A database outage leaves the railway API available.
 
 The estimator needs the complete dated train run, station coordinates and session observations. It looks for movement between successive scheduled stops before the interchange. It cannot estimate a departure at the origin or prove which train a device is on. One valid session gives low confidence. Multiple consistent sessions give moderate confidence. Counts represent sessions, not verified passengers.

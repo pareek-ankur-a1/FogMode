@@ -7,6 +7,7 @@
     "build": "tsc --noEmit && vite build",
     "build:api": "esbuild server/lambda.ts --bundle --platform=node --target=node24 --outfile=.aws-sam/api/index.cjs",
     "test": "node --test tests/*.test.ts",
+    "smoke:api": "node scripts/smoke-api.mjs",
     "api": "node server/index.ts"
   },
   "dependencies": {
