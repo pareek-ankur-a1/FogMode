@@ -4,6 +4,7 @@ import { duration, localDate, time, transfer } from './journey'
 import { type WalkPreference } from './walk'
 import { advance, observation, pollInterval, type Monitor } from './monitor'
 import { Sharing, useReports } from './Sharing'
+import { SaveJourney } from './Background'
 
 type Props = {
   visible: boolean
@@ -153,7 +154,7 @@ export function Assessment({first,second,station,destination,update,visible}: Pr
         <div>
           <strong>{stopped ? 'Monitoring ended · ' + stopped : paused ? 'Monitoring paused' :
             busy ? 'Checking both trains…' : 'Next check at ' + time(due)}</strong>
-          <p>In-app alerts only · Keep this page open</p>
+          <p>Tab checks · Keep this page open for live updates</p>
           <p>Prediction age at source is unknown.</p>
         </div>
         <div className="bar">
@@ -161,6 +162,7 @@ export function Assessment({first,second,station,destination,update,visible}: Pr
           <button className="primary" disabled={busy} onClick={check}>{busy ? 'Checking…' : 'Refresh times'}</button>
         </div>
       </div>
+      {!stopped && <SaveJourney first={first} second={second} preference={preference}/>}
     </section>
     {!result.disrupted && <section className="backup" aria-live="polite">
       <small>{backup ? 'Suggested backup' : 'Later services'}</small>

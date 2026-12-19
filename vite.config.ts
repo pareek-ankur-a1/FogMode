@@ -8,6 +8,17 @@ function attachApi(server: { middlewares: Connect.Server }) {
   })
 }
 
-export default defineConfig({
-  plugins: [{ name: 'railway-api', configureServer: attachApi, configurePreviewServer: attachApi }]
+export default defineConfig(({mode})=>mode==='deployed' ? {
+  server:{proxy:{'/api/':{
+    target:'https://99xaw9t624.execute-api.ap-southeast-2.amazonaws.com',
+    changeOrigin:true,
+    configure(proxy) {
+      proxy.on('proxyReq', request=>{
+        request.removeHeader('cookie')
+        request.removeHeader('authorization')
+      })
+    }
+  }}}
+} : {
+  plugins: [{ name:'railway-api',configureServer:attachApi,configurePreviewServer:attachApi }]
 })

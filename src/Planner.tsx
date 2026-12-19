@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Assessment } from './AssessmentPanel'
+import { Background } from './Background'
 import type { Selection } from './assessment'
 import { display, localDate, name, nextDay, resolve, selectable, time, transfer, type Station, type Leg } from './journey'
 
@@ -42,6 +43,7 @@ export function Planner({visible}:{visible:boolean}) {
     setSearch(undefined)
   }
   return <main className="wrap planner">
+    <Background>
     <article>
       <section className="summary">
         <img src="/rail.svg" alt=""/>
@@ -87,6 +89,7 @@ export function Planner({visible}:{visible:boolean}) {
       </form>
     </article>
     {search && <Picker key={revision} {...search} visible={visible}/>}
+    </Background>
     <footer>Helsinki time · Scheduled services and planned tracks from <a href="https://www.digitraffic.fi/en/railway-traffic/">Fintraffic / Digitraffic</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></footer>
   </main>
 }

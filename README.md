@@ -34,7 +34,20 @@ The deadline is the scheduled departure (or an earlier estimate) minus the walk 
 
 Each leg shows when it was fetched. Prediction generation times are unavailable, so Fog Mode tracks how long each estimate has been observed unchanged in this session. After 90 seconds it adds a minute of caution for an aging arrival or discounts up to one minute of outgoing delay. After three minutes it withholds the margin. A failed check keeps the previous data visible. Schedule-based results are labelled projected.
 
-The selection stays in memory until you refresh the page. A static deployment will need the separate Node API behind `/api`.
+### Background checks
+
+Run `npm run dev:aws` to use the local planner with the live Sydney API. This sends API requests to the deployed service and uses AWS resources. Regular `npm run dev` uses the local Node process and forgets saved journeys when it restarts.
+
+1. Select a connection departing within 24 hours and choose your walking preference.
+2. Choose **Save for background checks**. The server checks both trains against the timetable. A saved journey appears above the planner.
+3. Close the tab for two or three minutes. Reopen the same site in the same browser profile and check **Last checked** and the alert history. Alerts are visible on return. Push delivery is pending.
+4. Choose **Stop and remove** to delete the saved journey. Pausing the tab or changing its trains or walking preference leaves the saved journey unchanged. Remove and save again to replace it.
+
+The planner stores a random access token and slot number in local storage. Treat the token as private. Clearing browser storage loses access. The server stores the two train selections, walking preference, timing observations and up to ten alerts. Background checks do not collect GPS. A saved journey can use recent community reports from other riders.
+
+EventBridge Scheduler invokes the existing Lambda every minute, including when idle. It reads the dedicated Watches table, shares identical route requests within each run and uses the browser's assessment and alert rules. A conditional write prevents late results from overwriting newer checks or restoring deleted journeys. The background history starts when saved and may differ from this tab's earlier observations. Checks can be delayed. The panel flags checks older than three minutes.
+
+The public demo supports 16 saved journeys across all users, one per browser origin. It uses a bounded table scan each minute. This limit controls background work but does not prevent anonymous users from filling the slots. For larger deployments, partition work by due time and queue batches. Checks end on cancellation, confirmed departure or expiry, with a hard cutoff four hours after scheduled departure. Ended results remain readable for one hour after the final check, then DynamoDB TTL handles physical deletion.
 
 ## Community tracking
 
@@ -110,7 +123,7 @@ The example starts with a seven-minute delay. The passenger has five minutes lef
 4. Select **Both trains updated** to restore official timing. Choose **First train outage** to try an eight-minute inbound delay.
 5. Cancel the connection. A confirmed cancellation takes precedence over uncertain timing.
 
-The simulator runs synthetic observations through the same estimator without using real GPS or posting reports. It uses a fixed clock and illustrative times and tracks. It does not generate journey alerts. Server-side monitoring, notifications outside the page and AWS hosting are pending.
+The simulator runs synthetic observations through the same estimator without using real GPS or posting reports. It uses a fixed clock and illustrative times and tracks. It does not generate journey alerts. Public frontend hosting and external notifications are pending.
 
 ## Railway API
 

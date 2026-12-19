@@ -1,5 +1,7 @@
 import { createDispatch } from './dispatch.ts'
 import { dynamoReports } from './dynamo.ts'
+import { createWatches } from './watch.ts'
+import { watchStore } from './watch-store.ts'
 
 type HttpApiEvent = {
   rawPath:string
@@ -20,10 +22,18 @@ export function createHandler(dispatch:ReturnType<typeof createDispatch>) {
 }
 
 // Reuse the SDK client and station cache across warm invocations.
-let active:ReturnType<typeof createHandler> | undefined
-export function handler(event:HttpApiEvent) {
+function setup() {
   const table = process.env.FOG_REPORTS_TABLE
-  if (!table) throw new Error('FOG_REPORTS_TABLE is required for Lambda')
-  active ??= createHandler(createDispatch(dynamoReports(table)))
-  return active(event)
+  const journeys = process.env.FOG_WATCH_TABLE
+  if (!table || !journeys) throw new Error('Missing Lambda table configuration')
+  const reports = dynamoReports(table)
+  const watches = createWatches(watchStore(journeys),reports)
+  return {tick:watches.tick,http:createHandler(createDispatch(reports,undefined,watches))}
+}
+let active:ReturnType<typeof setup> | undefined
+export function handler(event:HttpApiEvent | {task:'check-watches'}) {
+  active ??= setup()
+  if ('task' in event && event.task==='check-watches') return active.tick()
+  if ('requestContext' in event) return active.http(event)
+  throw new Error('Unsupported event')
 }

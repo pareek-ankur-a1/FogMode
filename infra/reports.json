@@ -3,6 +3,41 @@
   "Transform": "AWS::Serverless-2016-10-31",
   "Description": "Fog Mode Finland railway API and community observations",
   "Resources": {
+    "Watches": {
+      "Type": "AWS::DynamoDB::Table",
+      "Properties": {
+        "BillingMode": "PAY_PER_REQUEST",
+        "AttributeDefinitions": [{"AttributeName":"slot","AttributeType":"N"}],
+        "KeySchema": [{"AttributeName":"slot","KeyType":"HASH"}],
+        "TimeToLiveSpecification": {"AttributeName":"expiresAt","Enabled":true}
+      }
+    },
+    "WatchClockRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {"Version":"2012-10-17","Statement":[{
+          "Effect":"Allow","Principal":{"Service":"scheduler.amazonaws.com"},"Action":"sts:AssumeRole",
+          "Condition":{"StringEquals":{"aws:SourceAccount":{"Ref":"AWS::AccountId"}}}
+        }]},
+        "Policies":[{"PolicyName":"InvokeWatchCheck","PolicyDocument":{"Version":"2012-10-17","Statement":[{
+          "Effect":"Allow","Action":"lambda:InvokeFunction","Resource":{"Fn::GetAtt":["RailwayApi","Arn"]}
+        }]}}]
+      }
+    },
+    "WatchClock": {
+      "Type": "AWS::Scheduler::Schedule",
+      "Properties": {
+        "Name":{"Fn::Sub":"${AWS::StackName}-watch-clock"},
+        "FlexibleTimeWindow":{"Mode":"OFF"},
+        "ScheduleExpression":"rate(1 minute)",
+        "Target":{
+          "Arn":{"Fn::GetAtt":["RailwayApi","Arn"]},
+          "RoleArn":{"Fn::GetAtt":["WatchClockRole","Arn"]},
+          "Input":"{\"task\":\"check-watches\"}",
+          "RetryPolicy":{"MaximumRetryAttempts":0}
+        }
+      }
+    },
     "Gateway": {
       "Type": "AWS::Serverless::HttpApi",
       "Properties": {
@@ -18,9 +53,14 @@
         "Runtime": "nodejs24.x",
         "MemorySize": 256,
         "Timeout": 15,
-        "Environment": {"Variables": {"FOG_REPORTS_TABLE": {"Ref": "Reports"}}},
+        "Environment": {"Variables": {"FOG_REPORTS_TABLE": {"Ref": "Reports"}, "FOG_WATCH_TABLE":{"Ref":"Watches"}}},
         "Policies": [{
           "Statement": [
+            {
+              "Effect":"Allow",
+              "Action":["dynamodb:GetItem","dynamodb:Scan","dynamodb:PutItem","dynamodb:DeleteItem"],
+              "Resource":{"Fn::GetAtt":["Watches","Arn"]}
+            },
             {
               "Effect": "Allow",
               "Action": ["dynamodb:PutItem", "dynamodb:DeleteItem"],
@@ -34,6 +74,10 @@
           ]
         }],
         "Events": {
+          "Watch": {
+            "Type":"HttpApi",
+            "Properties":{"ApiId":{"Ref":"Gateway"},"Path":"/api/watch","Method":"POST","PayloadFormatVersion":"2.0"}
+          },
           "Read": {
             "Type": "HttpApi",
             "Properties": {"ApiId": {"Ref": "Gateway"}, "Path": "/api/{proxy+}", "Method": "GET", "PayloadFormatVersion": "2.0"}

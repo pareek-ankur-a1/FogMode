@@ -2,6 +2,7 @@ import type { RequestListener } from 'node:http'
 import { createReports } from './community.ts'
 import { dynamoReports } from './dynamo.ts'
 import { createDispatch, maxBody } from './dispatch.ts'
+import { createWatches, memoryStore } from './watch.ts'
 
 function reportStore() {
   const table = process.env.FOG_REPORTS_TABLE
@@ -10,7 +11,10 @@ function reportStore() {
   setInterval(()=>local.expire(Date.now()),15000).unref()
   return local
 }
-const dispatch = createDispatch(reportStore())
+const reports = reportStore()
+const watches = createWatches(memoryStore(),reports)
+setInterval(()=>void watches.tick().catch(()=>console.error('Local watch check failed')),60000).unref()
+const dispatch = createDispatch(reports,undefined,watches)
 
 export const handleApi:RequestListener = async (req,res)=>{
   const response = await dispatch({
