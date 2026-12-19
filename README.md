@@ -1,6 +1,8 @@
 # Fog Mode
 
-Fog Mode lets passengers pick two Finnish train services and review the scheduled transfer. A separate simulator demonstrates how delays affect the connection.
+Fog Mode helps passengers check a two-train connection in Finland. It accounts for delays, walking between platforms and boarding time, then suggests a later train when available.
+
+[Planner preview](docs/planner.png) · [Trip overview](docs/overview.png) · [Mobile overview](docs/mobile-overview.png)
 
 ## Run locally
 
@@ -9,7 +11,14 @@ Run `npm test` for offline tests and `npm run build` for type checking and a pro
 
 ## Choose a journey
 
-The development server includes the railway API. Select **Use example route** or enter three station names or codes, then choose a date and **Find trains**. Choose the inbound service and a later departure. The second search uses the arrival date in Helsinki. Select **Next day** to see overnight options. Use **Change** to revise either train.
+The planner has four pages. Use the completed steps or the browser's Back button to revise a choice. The current plan stays in this tab's session storage so a refresh can restore the selection. Saving a trip for background checks is a separate action.
+
+1. **Route** — Select **Use example route** or enter three station names or codes. Choose the travel date and select **Find trains**.
+2. **First train** — Pick the train to your interchange. Trains already in progress are included for riders on board.
+3. **Connecting train** — Choose a later departure. The search uses the arrival date in Helsinki. Select **Next day** for overnight options.
+4. **Overview** — Check the warning, transfer timeline and suggested backup. Expand **Timetable details** for source times. Use **Change** to revise either train.
+
+**Saved trip** opens the background status, alerts and notification settings. **Simulator** opens a separate sample trip. Use **Planner** to return to your selection. These pages use hash URLs so browser navigation works on static hosting. The URLs contain no journey tokens.
 
 The scheduled gap excludes walking and boarding. The assessment subtracts your estimated walk and one minute to board. Each backup gets its own track-based estimate. Only later services on the selected connection date are considered. **Use this train** changes the selection without booking a ticket.
 
@@ -39,7 +48,7 @@ Each leg shows when it was fetched. Prediction generation times are unavailable,
 Run `npm run dev:aws` to use the local planner with the live Sydney API. This sends API requests to the deployed service and uses AWS resources. Regular `npm run dev` uses the local Node process and forgets saved journeys when it restarts.
 
 1. Select a connection departing within 24 hours and choose your walking preference.
-2. Choose **Save for background checks**. The server checks both trains against the timetable. A saved journey appears above the planner.
+2. Choose **Save for background checks**. The server checks both trains against the timetable and the planner opens **Saved trip**.
 3. Optionally enable notifications. Close the tab for two or three minutes. Reopen the same site in the same browser profile and check **Last checked** and the alert history.
 4. Choose **Stop and remove** to delete the saved journey. Pausing the tab or changing its trains or walking preference leaves the saved journey unchanged. Remove and save again to replace it.
 
@@ -61,7 +70,7 @@ For a new deployment, set the intended AWS profile and run `node scripts/setup-p
 
 ## Community tracking
 
-Choose a journey and confirm you are riding the first train. **Start sharing** requests location access on HTTPS or localhost. GPS is off by default. Leave the page visible. Denying access does not affect ordinary railway checks. **Stop sharing**, leaving the page, opening the simulator, pausing monitoring or changing the connection ends the watch. It also ends on confirmed arrival or when monitoring ends.
+On the overview, expand **Share train progress** and confirm you are riding the first train. **Start sharing** requests location access on HTTPS or localhost. GPS is off by default. Leave the page visible. Denying access does not affect ordinary railway checks. **Stop sharing**, collapsing the sharing panel, leaving the overview, pausing monitoring or changing the connection ends the watch. It also ends on confirmed arrival or when monitoring ends.
 
 The browser keeps up to 30 minutes of GPS observations in memory. Coordinates stay on the device. After two qualifying station visits it sends a dated train ID, the scheduled time at the last stop, observation time, inferred delay and random session ID to the same-origin `/api/community` endpoint. This can reveal train progress. The server returns only combined timing, session count and confidence for downstream stops, including when a different passenger is connecting to the train. It accepts a single session with low confidence.
 

@@ -1,65 +1,175 @@
-nav { display:flex; gap:4px; background:#f1f4ed; border-radius:24px; padding:4px }
-nav button { padding:8px 16px; border-radius:20px; font-size:14px }
-nav [aria-pressed=true],.primary { background:#153e33; color:white }
-.planner article { margin-top:32px }
-.planner .summary { padding:44px 36px; min-height:218px }
-.planner .summary img { max-width:420px }
-.planner .summary small { color:#deed93 }
-.planner .summary p { margin-top:12px; font-size:17px }
-.planner form { padding:32px 36px }
-.fields { display:grid; grid-template-columns:1fr 1fr 1.2fr .9fr; gap:16px; margin-bottom:24px }
-.fields label { margin:0; min-width:0; font-size:14px; font-weight:600 }
-.fields input { display:block; width:100%; min-width:0; margin-top:8px; padding:12px; border:1px solid #becdc3; border-radius:10px; background:#fafbf9; color:inherit; font:400 16px/24px "Segoe UI",sans-serif; height:50px }
-.fields input:focus { outline:2px solid #336b56 }
-.primary { padding:13px 24px; border-radius:12px }
-.primary:hover { background:#24604e; text-decoration:none }
-.planner button:disabled { opacity:.6; cursor:wait }
-.planner [role=alert] { color:#a04017; margin:14px 0 }
-.planner a { color:inherit }
-.results section + section { border-top:1px solid #dde7df }
-.results h3 { margin:5px 0 }
-.results .bar { min-height:44px }
-.choice { display:grid; width:100%; grid-template-columns:1fr 2fr 1fr auto; align-items:center; gap:10px; padding:18px 10px; border-top:1px solid #dce5da; text-align:left }
-.choice:hover { background:#f1f6eb; text-decoration:none }
-.choice strong { font-size:19px; color:#17372f }
-.choice span:nth-child(3) { font-weight:400; font-size:14px }
-@media(max-width:900px) {
-  .fields { grid-template-columns:1fr 1fr }
-  .planner .summary img { width:40% }
+.hero{background:#e6f3ff url(/finland.svg) no-repeat right bottom;background-size:auto 100%;height:clamp(360px,28vw,440px)}
+.hero-copy{padding-top:clamp(64px,5.5vw,90px);width:56%}
+.hero small{color:#154ea9;letter-spacing:1.9px}
+.flag{width:23px;height:15px;background:linear-gradient(0deg,transparent 38%,#1451ae 38% 62%,transparent 62%),linear-gradient(90deg,white 27%,#1451ae 27% 43%,white 43%);border-radius:2px;box-shadow:0 0 0 1px #1959a91c}
+.hero h1{margin:15px 0 13px;font-size:clamp(38px,4.05vw,63px);line-height:1.1;letter-spacing:-.05em}
+.hero p{font-size:clamp(16px,1.34vw,20px);max-width:465px;color:#375271;line-height:1.57;font-weight:550}
+.home{margin-top:-65px}
+.booking{padding:28px 32px 34px;overflow:visible;border:0;box-shadow:0 12px 38px #16376812,0 1px 4px #16376810}
+.progress{list-style:none;display:flex;align-items:center;padding:0;gap:12px}
+.progress li{display:flex;align-items:center;gap:12px}
+.progress li+li:before{content:"";height:1px;width:clamp(20px,2.5vw,48px);background:#ccd8e7}
+.progress button{color:#63738b;gap:9px;padding:0}
+.progress b{height:27px;width:27px;display:grid;place-items:center;background:#eef2f8;border-radius:50%;font-size:13px}
+.progress [aria-current] button,.progress .done button{color:var(--blue)}
+.progress [aria-current] b{background:var(--blue);color:white}
+.done b{background:#e2edff}
+.done svg.lucide{width:16px;stroke-width:3}
+.form-head{padding-bottom:22px;margin-bottom:23px;border-bottom:1px solid var(--line)}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(150px,.86fr) auto;gap:14px;align-items:end}
+.fields label{margin:0;font-size:14px;min-width:0}
+.control{display:flex;align-items:center;height:55px;background:#fbfcfe;border:1px solid #cad6e6;border-radius:11px;margin-top:8px;padding-inline:15px;gap:10px}
+.control svg.lucide{color:#53759f;width:18px}
+.control:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px #155bd71a}
+.control input{outline:none;appearance:none;border:none;min-width:0;background:none;padding:0;height:100%;width:100%;cursor:text}
+.control input::placeholder{opacity:1;color:#63758d}
+.control input::-webkit-calendar-picker-indicator{display:none!important}
+.control input,.calendar{font-weight:600;font-size:15px}
+.calendar{position:relative;cursor:pointer}
+.calendar input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.fields .primary{height:55px;gap:16px;font-size:16px;padding-inline:24px}
+[role=alert]{color:#9e3916}
+.booking p{margin-top:15px}
+.guide{padding:50px 0 58px}
+.guide h2{font-size:24px;margin-bottom:24px}
+.tips{display:grid;grid-template-columns:repeat(3,1fr);gap:40px}
+.tips>div{display:flex;gap:17px}
+.tips span{display:grid;place-items:center;flex:none;width:52px;height:52px;background:#e2edff;color:#1d5dcb;border-radius:15px}
+.tips span svg{width:25px;height:25px}
+.tips h3{margin:2px 0 6px;font-size:17px}
+.tips p{font-size:14px;max-width:265px}
+.inside .progress{margin-bottom:26px}
+.back{margin-bottom:10px}
+.options,.selected,.saved,.empty{margin-top:22px}
+.selected{padding:14px 22px;background:#e1f3ec;color:#165e4d;border-radius:14px;font-size:15px}
+.selected span{display:flex;gap:9px;align-items:center}
+.option-head p{margin-top:6px}
+.options [role=alert]{padding:20px}
+.choice{border-top:1px solid var(--line);padding:19px 28px;display:grid;width:100%;grid-template-columns:1fr auto .9fr auto 1.4fr auto;text-align:left;gap:15px;color:var(--ink);font-size:15px}
+.choice .chip{justify-self:start}
+.choice strong{font-size:21px}
+.choice:hover{background:#f4f8ff}
+.choice .hint{justify-self:end;font-weight:600;color:var(--muted)}
+.choice>svg{color:var(--blue)}
+.rail{height:2px;background:#afc4df;position:relative}
+.rail:before,.rail:after{position:absolute;content:"";height:6px;width:6px;background:white;border-radius:50%;border:2px solid #7fa3d0;top:-4px}
+.rail:after{right:0}
+.more{padding:16px;width:100%;border-top:1px solid var(--line)}
+.timing{display:flex;align-items:center;gap:22px}
+.time-block{min-width:95px}
+.time-block small{color:var(--muted)}
+.time-block b{font-size:26px;display:block;letter-spacing:-1px}
+.timing .chip{margin-left:7px}
+.timing button{margin-left:auto}
+.timing p,.backup p{margin-top:5px;font-size:14px}
+.tools section>p,.notices>p{margin-top:10px}
+.save .primary,.save a{width:100%;margin-top:17px}
+.walk-label{margin-top:15px}
+details{margin-top:15px}
+summary{display:flex;align-items:center;gap:9px;cursor:pointer;list-style:none;padding-top:16px;font-weight:750}
+summary::-webkit-details-marker{display:none}
+summary svg:last-child{margin-left:auto}
+details[open]>summary svg:last-child{transform:rotate(180deg)}
+.detail{margin:16px 0}
+.community{margin-top:0}
+.community summary{padding:22px 28px}
+.community .sharing{padding-top:0}
+.recheck .bar{gap:15px}
+.sharing p,.sharing .bar{margin-top:12px}
+.empty{text-align:center;padding:50px 20px}
+.empty h2{margin-top:20px}
+.empty p{max-width:375px;margin:12px auto 22px}
+.saved .summary,.walk-settings{padding:20px;border-radius:14px;margin:20px 0}
+.saved .summary h2{font-size:28px;margin-top:0}
+.saved .walk-settings{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.walk-settings>div{flex:1 1 280px}
+.alert-title{margin-top:28px}
+@media(min-width:1600px){.hero{background-size:64% auto}}
+@media(max-width:1250px){
+ .hero{background-position:calc(100% + 85px) bottom}
+ .hero p{max-width:400px}
+ .fields{gap:10px}
+ .control{padding-inline:10px;gap:6px}
+ .fields .primary{padding-inline:14px;gap:10px}
+ .booking{padding:24px}
 }
-@media(max-width:640px) {
-  .planner article { margin-top:18px }
-  .planner .summary,.planner form { padding:22px 18px }
-  .planner .summary { min-height:169px }
-  .planner .summary p { font-size:15px; max-width:55% }
-  .planner .summary img { width:47% }
-  .fields { grid-template-columns:1fr; gap:12px; margin-bottom:16px }
-  .fields input { height:44px; margin-top:4px }
-  .planner button { font-size:14px }
-  .primary { padding:12px }
-  .choice { grid-template-columns:1fr auto; padding:12px 4px; gap:6px }
-  .choice strong { font-size:16px }
-  .choice span:last-child { text-align:right }
-  .brand { font-size:18px; gap:5px }
-  nav button { padding:8px; font-size:13px }
-  .mark { width:30px; font-size:25px; line-height:30px }
+@media(max-width:1060px){
+ .hero{background-position:calc(100% + 180px) bottom}
+ .fields{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+ .fields .primary{grid-column:2/4}
+ .tips{gap:20px}
+ .progress,.progress li{gap:8px}
+ .progress li+li:before{width:17px}
+ .example{font-size:13px}
 }
-.assessment { background:#153e33; color:#fff }
-.assessment p { color:#eff5eb; font-size:17px }
-.assessment h2 { font-size:clamp(26px,4vw,38px) }
-.timings { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:22px }
-.recheck { margin-top:20px; flex-wrap:wrap }
-.planner .backup button { margin-top:12px; padding-left:0 }
-.walk-settings { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); align-items:center; gap:16px; background:#f3f6ef; border-radius:14px; margin-top:24px; padding:20px }
-.walk-settings label { margin:0 }
-.walk-settings > p,.walk-settings label + label { grid-column:1/-1 }
-.walk-settings select { margin-top:6px }
-.notice { display:flex; gap:16px; padding-top:14px; align-items:baseline }
-.notice time { font-size:14px; color:#536c60 }
-.notice:first-child strong { color:#145a42 }
-.notices > p { margin-top:8px }
-.sharing { background:#f3f6ef; border-top:1px solid #dce5da }
-.sharing p,.demo-note { margin-top:8px }
-.sharing .check { border:0; padding:0; margin-top:16px }
-.sharing button:disabled { cursor:not-allowed }
-.source { color:#18553d; font-weight:600 }
+@media(max-width:900px){
+ .hero{height:316px;background-position:calc(100% + 200px) bottom}
+ .hero-copy{width:52%;padding-top:50px}
+ .hero h1{font-size:39px}
+ .hero p{max-width:335px}
+ .home{margin-top:-43px}
+ .tips>div{flex-direction:column;gap:10px}
+ .form-head{gap:16px}
+ .progress button{font-size:13px;gap:5px}
+ .progress li+li:before{width:12px}
+}
+@media(max-width:740px){
+ .hero{height:345px;background-size:auto 235px;background-position:72% bottom;position:relative}
+ .hero:before{content:"";position:absolute;inset:0;background:linear-gradient(#e6f3ff 32%,transparent 60%);pointer-events:none}
+ .hero-copy{width:100%;position:relative;padding-top:23px}
+ .hero h1{font-size:clamp(27px,7.6vw,36px);margin:8px 0 7px}
+ .hero p{font-size:15px;max-width:425px}
+ .hero small{font-size:10px}
+ .home{margin-top:-38px;position:relative}
+ .booking{padding:19px}
+ .form-head{margin-bottom:16px;padding-bottom:14px;gap:8px}
+ .progress{width:100%;justify-content:space-between;gap:8px}
+ .progress li+li:before{width:auto;flex:1}
+ .progress li+li{flex:1}
+ .progress li:not([aria-current]) span{display:none}
+ .progress button{font-size:14px;gap:7px;white-space:nowrap}
+ .progress li+li{min-width:max-content}
+ .fields{grid-template-columns:1fr 1fr;gap:14px}
+ .fields .primary{grid-column:1/-1}
+ .control,.fields .primary{height:49px}
+ .control input,.calendar{font-size:16px}
+ .example{margin-top:6px;padding:4px 0}
+ .guide{padding:30px 0}
+ .tips{grid-template-columns:1fr}
+ .tips>div{flex-direction:row;gap:15px}
+ .tips p{max-width:none}
+ .guide h2{font-size:21px;margin-bottom:19px}
+ .tips span{width:44px;height:44px}
+ .choice{grid-template-columns:auto 1fr auto auto;padding:15px 17px;gap:8px 12px}
+ .choice .hint{grid-row:1;grid-column:2/5;font-size:13px}
+ .choice strong{font-size:18px}
+ .choice>svg{grid-column:4}
+ .choice .chip{grid-column:1}
+ .selected{padding:13px;gap:2px;font-size:14px}
+ .time-block{min-width:68px}
+ .time-block b{font-size:20px}
+ .timing{gap:10px;flex-wrap:wrap}
+ .timing .chip{padding:4px 6px;margin:0}
+ .timing h3 svg{display:none}
+ .timing p{font-size:13px}
+ .timing button{font-size:13px}
+ .community summary{padding:20px}
+}
+@media(max-width:390px){
+ .progress,.progress li{gap:5px}
+ .progress b{width:24px;height:24px}
+ .progress button{font-size:13px}
+}
+@media(min-width:741px){
+ .hero{background-image:linear-gradient(90deg,#e6f3ff 20%,#e6f3ff99 37%,transparent 54%),url(/finland.svg);background-size:100% 100%,auto 100%;background-position:left bottom,right bottom}
+}
+@media(min-width:741px) and (max-width:1250px){.hero{background-position:left bottom,calc(100% + 85px) bottom}}
+@media(min-width:741px) and (max-width:1060px){.hero{background-position:left bottom,calc(100% + 190px) bottom}}
+@media(min-width:1600px){.hero{background-size:100% 100%,64% auto}}
+@media(max-width:560px){
+ .fields{grid-template-columns:1fr;gap:11px}
+ .fields label{font-size:13px}
+ .control{margin-top:4px;height:46px;padding-inline:14px;gap:12px}
+ .hero{background-position:66% bottom}
+ .fields .primary{margin-top:5px}
+}

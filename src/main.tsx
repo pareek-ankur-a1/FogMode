@@ -6,28 +6,56 @@ import { time, duration } from './journey'
 import './style.css'
 import './planner.css'
 
+import '@fontsource-variable/manrope'
+import { AlarmClock, Bookmark, FlaskConical, Route, TrainFront, Clock3, Footprints } from 'lucide-react'
+import { currentPage, go } from './navigation'
+
 function App() {
-  const [simulation, switchMode] = useState(false)
+  const [page,setPage] = useState(currentPage)
+  const [clock,setClock] = useState(Date.now)
+  const [last,remember] = useState(currentPage)
+  const planning = page!=='saved' && page!=='simulator'
   useEffect(()=>{
-    function open(event:MessageEvent) {
-      if (event.data==='open-journey') {
-        switchMode(false)
-        window.scrollTo(0,0)
-      }
+    const timer = setInterval(()=>setClock(Date.now()),10000)
+    function change() {
+      const next = currentPage()
+      setPage(next)
+      if (next!=='saved' && next!=='simulator') remember(next)
     }
+    function open(event:MessageEvent) {
+      if (event.data==='open-journey') go('saved')
+    }
+    window.addEventListener('hashchange',change)
     navigator.serviceWorker?.addEventListener('message',open)
-    return ()=>navigator.serviceWorker?.removeEventListener('message',open)
+    return ()=>{
+      clearInterval(timer)
+      window.removeEventListener('hashchange',change)
+      navigator.serviceWorker?.removeEventListener('message',open)
+    }
   },[])
+  useEffect(()=>{
+    document.title = (page==='route'?'Plan a trip':page==='saved'?'Saved trip':page==='simulator'?'Simulator':
+      page==='first'?'First train':page==='connection'?'Connecting train':'Trip overview')+' · Fog Mode'
+    window.scrollTo(0,0)
+    document.querySelector<HTMLElement>('main:not([hidden]) h1:not([hidden] *)')?.focus({preventScroll:true})
+  },[page])
+  const resume = last==='saved'||last==='simulator'?'route':last
   return <>
-    <header><div className="wrap bar">
-      <strong className="brand"><span className="mark">≋</span> Fog Mode</strong>
-      <nav aria-label="Mode">
-        <button aria-pressed={!simulation} onClick={()=>switchMode(false)}>Journey</button>
-        <button aria-pressed={simulation} onClick={()=>switchMode(true)}>Simulator</button>
+    <header><div className="wrap mast">
+      <a className="brand" href="#/route"><span className="mark"><TrainFront size={24}/></span>Fog Mode</a>
+      <nav aria-label="Main">
+        <a href={'#/'+resume} aria-current={planning?'page':undefined}><Route/>Planner</a>
+        <a href="#/saved" aria-current={page==='saved'?'page':undefined}><Bookmark/>Saved trip</a>
+        <a href="#/simulator" aria-current={page==='simulator'?'page':undefined}><FlaskConical/>Simulator</a>
       </nav>
+      <span className="clock"><Clock3/> Helsinki <b>{time(Math.floor(clock/60000)*60000)}</b></span>
     </div></header>
-    <div hidden={simulation}><Planner visible={!simulation}/></div>
-    {simulation && <Simulator />}
+    <Planner page={page}/>
+    {page==='simulator' && <Simulator/>}
+    <footer className="wrap bar">
+      <span>Rail data by <a href="https://www.digitraffic.fi/en/railway-traffic/">Fintraffic / Digitraffic</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
+      <span>All times in Helsinki time</span>
+    </footer>
   </>
 }
 
@@ -46,15 +74,15 @@ function Simulator() {
   ] as const
 
   return <>
-    <main className="wrap">
+    <main className="wrap inside simulator">
       <div className="heading">
-        <div><small>Thursday, 17 December</small><h1>Tampere <span>→</span> Helsinki Airport</h1></div>
-        <span className="clock">17:58 · Helsinki time</span>
+        <div><small>Simulation · Sample timetable</small><h1 tabIndex={-1}>Tampere <span>→</span> Helsinki Airport</h1></div>
+        <span className="chip"><AlarmClock/>17:58 · Demo time</span>
       </div>
       <div className="layout">
         <article>
-          <section className="summary" aria-live="polite">
-            <img src="/rail.svg" alt=""/>
+          <section className="summary" data-state={state} aria-live="polite">
+
             <small>Connection at Tikkurila</small>
             <h2 data-state={state}>{state}</h2>
             <p>{message}</p>
@@ -65,7 +93,7 @@ function Simulator() {
               <b>{time(inbound.at)}</b><div><strong>From Tampere</strong><p>{inbound.label} · Track 2</p></div>
               {inbound.label==='Community' ? <em>+8 min</em> : settings.inbound>0 && <em>+{settings.inbound} min</em>}
             </div>
-            <div className="walk">{walk.minutes} min walk &nbsp; + &nbsp; 1 min to board</div>
+            <div className="walk"><Footprints/> {walk.minutes} min walk &nbsp; + &nbsp; 1 min to board</div>
             <div className="stop">
               <b>{time(outbound.at)}</b><div><strong>I · Helsinki Airport</strong><p>{outbound.label} · Track {track || 'unknown'}</p></div>
               {cancelled ? <em>Cancelled</em> : outbound.label==='Community' ? <em>+10 min</em> : settings.outbound>0 && <em>+{settings.outbound} min</em>}
@@ -122,7 +150,7 @@ function Simulator() {
             onChange={e=>set({...settings,cancelled:e.target.checked})}/>Cancel connecting train</label>
         </aside>
       </div>
-      <footer>Sample timetable and walking times · No live tracking or notifications</footer>
+      <p className="demo-note">Simulation only · No live tracking or notifications</p>
     </main>
   </>
 }

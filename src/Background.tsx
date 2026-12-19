@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Selection } from './assessment'
 import type { Monitor } from './monitor'
-import { localDate, time } from './journey'
+import { name as stationName, time, type Station } from './journey'
+import { day, go } from './navigation'
+import { Bookmark, Bell, ArrowRight, TrainFront } from 'lucide-react'
 
 type Key = {slot:number,token:string}
 type Status = {
@@ -45,7 +47,7 @@ async function subscribe(key:Key) {
   return send({...key,action:'subscribe',subscription:{endpoint:sub.endpoint,keys:sub.toJSON().keys}})
 }
 
-export function Background({children}:{children:ReactNode}) {
+export function Background({children,show,stations}:{children:ReactNode,show:boolean,stations?:Station[]}) {
   const [key,setKey] = useState(saved)
   const [status,setStatus] = useState<Status>()
   const [busy,setBusy] = useState(false)
@@ -104,6 +106,7 @@ export function Background({children}:{children:ReactNode}) {
         setStatus(await response.json())
         setKey(next)
         setNow(Date.now())
+        go('saved')
         return
       }
       setError('All background checks are in use. Try again later.')
@@ -136,16 +139,26 @@ export function Background({children}:{children:ReactNode}) {
         err.message : 'Could not change notifications. Check browser permissions and try again.')
     } finally {setBusy(false)}
   }
+  const interchange = stations?.find(s=>s.code===status?.via)
   return <Context.Provider value={{start,locked:!!key || busy,error}}>
-    {key && <article><section className="notices">
+    {show && <div className="wrap inside narrow">
+      <h1 tabIndex={-1}>Saved trip</h1>
+      {!key && <article className="panel empty"><Bookmark size={36}/>
+        <h2>No trip saved yet</h2><p>Choose two trains, then save your trip to get alerts even after you close this tab.</p>
+        <a className="primary" href="#/route">Plan a trip <ArrowRight/></a></article>}
+    {key && <article className="panel saved"><section className="notices">
       <div className="bar">
         <small>Background checks · Saved journey</small>
         <button disabled={busy} onClick={stop}>{status?.stopped?'Clear history':'Stop and remove'}</button>
       </div>
       {status ? <>
-        <h3>{status.first} → {status.second} at {status.via}</h3>
-        <p>{localDate(status.departure)} · {time(status.departure)} · Walk {typeof status.preference==='number'?status.preference+' min':status.preference}</p>
-        <p role="status"><strong>{status.stopped ?? (now-status.checked>180000?'Check overdue':status.state)}</strong> · Last checked {time(status.checked)}</p>
+        <div className="summary" role="status" data-state={status.stopped || now-status.checked>180000?'Uncertain':status.state}>
+          <h2>{status.stopped ?? (now-status.checked>180000?'Check overdue':status.state)}</h2>
+          <p>Last checked {time(status.checked)}</p>
+        </div>
+        <div className="bar"><h3><TrainFront/> {status.first} → {status.second} at {interchange?stationName(interchange):status.via}</h3>
+        <span className="chip">{day(status.departure)} · Departs {time(status.departure)}</span></div>
+        <p>Walking preference · {typeof status.preference==='number'?status.preference+' min':status.preference}</p>
         {!status.stopped && <div className="walk-settings">
           <div><small>Browser notifications</small>
             <p>{!supported ? 'Use a supported browser on HTTPS or localhost. On iPhone, open the app from your Home Screen.' :
@@ -160,6 +173,7 @@ export function Background({children}:{children:ReactNode}) {
             <button className="primary" disabled={busy} onClick={()=>togglePush(true)}>Enable notifications</button>}
           {status.notifications && <button disabled={busy} onClick={()=>togglePush(false)}>Turn off notifications</button>}
         </div>}
+        <h3 className="alert-title"><Bell/> Alerts</h3>
         {status.history.map((notice,i)=><div className="notice" key={notice.at+'-'+i}>
           <time>{time(notice.at)}</time><div><strong>{notice.title}</strong><p>{notice.detail}</p></div>
         </div>)}
@@ -167,6 +181,7 @@ export function Background({children}:{children:ReactNode}) {
       </> : <p>Loading saved journey…</p>}
       {error && <p role="alert">{error}</p>}
     </section></article>}
+    </div>}
     {children}
   </Context.Provider>
 }
@@ -174,15 +189,12 @@ export function Background({children}:{children:ReactNode}) {
 export function SaveJourney(trip:Trip) {
   const context = useContext(Context)
   if (!context) return null
-  return <div className="walk-settings">
-    <div><small>Background checks</small>
-      <p>Save these trains and walking preference for server checks after closing the tab.
-        Return in this browser for alerts or enable notifications after saving.</p>
-      <p>Pausing or changing this trip leaves the saved journey unchanged.</p>
-    </div>
-    {context.locked ? <p>Manage the saved journey above.</p> : <>
+  return <section className="save">
+    <h3><Bookmark/>Background checks</h3>
+    {context.locked ? <><p>Changes here won’t affect your saved trip.</p><a href="#/saved">View saved trip →</a></> : <>
+      <p>Keep checking after you close this tab. You can turn on notifications after saving.</p>
       <button className="primary" onClick={()=>context.start(trip)}>Save for background checks</button>
       {context.error && <p role="alert">{context.error}</p>}
     </>}
-  </div>
+  </section>
 }
