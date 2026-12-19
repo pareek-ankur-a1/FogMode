@@ -11,7 +11,7 @@ type Request = {
   body:()=>Promise<Buffer>
 }
 
-export const maxBody = 512
+export const maxBody = 3072
 
 function reply(statusCode:number, data?:unknown, headers:Record<string,string> = {}) {
   return {
@@ -40,7 +40,7 @@ export function createDispatch(reports:ReturnType<typeof createReports | typeof 
       if (headers['content-type'] !== 'application/json' || (site && site !== 'same-origin'))
         return reply(403)
       const bytes = await body()
-      if (bytes.length > maxBody) return reply(413)
+      if (bytes.length > (watch ? maxBody : 512)) return reply(413)
       const input = JSON.parse(bytes.toString('utf8'))
       if (watch) {
         if (!watches) return reply(503)

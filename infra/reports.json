@@ -52,10 +52,14 @@
         "Handler": "index.handler",
         "Runtime": "nodejs24.x",
         "MemorySize": 256,
-        "Timeout": 15,
-        "Environment": {"Variables": {"FOG_REPORTS_TABLE": {"Ref": "Reports"}, "FOG_WATCH_TABLE":{"Ref":"Watches"}}},
+        "Timeout": 25,
+        "Environment": {"Variables": {"FOG_REPORTS_TABLE": {"Ref": "Reports"}, "FOG_WATCH_TABLE":{"Ref":"Watches"}, "FOG_PUSH_PARAMETER":"/fog-mode/push"}},
         "Policies": [{
           "Statement": [
+            {
+              "Effect":"Allow","Action":"ssm:GetParameter",
+              "Resource":{"Fn::Sub":"arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fog-mode/push"}
+            },
             {
               "Effect":"Allow",
               "Action":["dynamodb:GetItem","dynamodb:Scan","dynamodb:PutItem","dynamodb:DeleteItem"],

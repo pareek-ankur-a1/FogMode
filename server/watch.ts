@@ -5,6 +5,7 @@ import { advance, observation, type Monitor } from '../src/monitor.ts'
 import { selectable, type Leg } from '../src/journey.ts'
 import type { createReports } from './community.ts'
 import type { dynamoReports } from './dynamo.ts'
+import { createPush, subscription, type Push, type Message } from './push.ts'
 
 const minute = 60000
 const hour = 60*minute
@@ -15,11 +16,16 @@ const key = z.strictObject({slot:z.int().min(0).max(capacity-1),token:z.uuid()})
 const command = z.discriminatedUnion('action',[
   key.extend({action:z.literal('read')}),
   key.extend({action:z.literal('stop')}),
+  key.extend({action:z.literal('push-key')}),
+  key.extend({action:z.literal('subscribe'),subscription}),
+  key.extend({action:z.literal('unsubscribe')}),
   key.extend({action:z.literal('start'),from:station,via:station,to:station,first:leg,second:leg,
     preference:z.union([z.enum(['standard','extra','luggage']),z.int().min(1).max(30)])})
 ])
 type Start = Extract<z.infer<typeof command>,{action:'start'}>
 export type Watch = {
+  revision?:number, subscription?:z.infer<typeof subscription>, lastPush?:number,
+  delivery?:'accepted'|'failed'|'expired'
   slot:number, token:string, first:Selection, second:Selection, preference:Start['preference'],
   monitor:Monitor, checked:number, state:string, expiresAt:number, until:number
 }
@@ -46,7 +52,17 @@ export function memoryStore():Store {
 
 const path = (from:string,to:string,date:string)=>'/api/trains?'+new URLSearchParams({from,to,date})
 type Reports = ReturnType<typeof createReports | typeof dynamoReports>
-export function createWatches(store:Store,reports:Reports,api=createApi()) {
+export function createWatches(store:Store,reports:Reports,api=createApi(),push:Push=createPush()) {
+  async function save(row:Watch,old:Watch) {
+    return store.save({...row,revision:(old.revision??0)+1},old)
+  }
+  async function deliver(row:Watch,message:Message) {
+    if (!row.subscription) return row
+    const delivery = await push.send(row.subscription,message).catch(()=>'failed' as const)
+    const next = {...row,delivery,subscription:delivery==='expired' || row.monitor.stopped ? undefined : row.subscription}
+    await save(next,row)
+    return next
+  }
   async function load(path:string) {
     const {body} = await api(new URL(path,'http://localhost'))
     if ('data' in body && Array.isArray(body.data)) return {rows:body.data as Leg[],at:body.fetchedAt}
@@ -69,11 +85,13 @@ export function createWatches(store:Store,reports:Reports,api=createApi()) {
     const monitor = advance(old?.monitor,{...event,expiresAt:Math.min(event.expiresAt,until)})
     // Re-fetch alternatives on each check. Persist only the selected services.
     return {slot:input.slot,token:input.token,preference:input.preference,
+      lastPush:old?.lastPush,subscription:old?.subscription,delivery:old?.delivery,
       first:{...first,services:[]},second:{...second,services:[]},checked,monitor,until,
       state:result.state,expiresAt:Math.ceil(((monitor.stopped ? checked : until)+hour)/1000)}
   }
   function view(row:Watch) {
     return {status:200,data:{checked:row.checked,state:row.state,stopped:row.monitor.stopped,
+      notifications:!!row.subscription,delivery:row.delivery,
       history:row.monitor.history,via:row.first.leg.arrival.station,first:row.first.leg.label,
       second:row.second.leg.label,departure:row.second.leg.departure.scheduled,preference:row.preference}}
   }
@@ -85,9 +103,22 @@ export function createWatches(store:Store,reports:Reports,api=createApi()) {
     }
     const existing = await store.get(req.slot)
     const now = Date.now()
-    if (existing && existing.expiresAt*1000>now)
-      return existing.token===req.token ? view(existing) : {status:req.action==='read'?404:409}
-    if (req.action==='read') return {status:404}
+    if (existing && existing.expiresAt*1000>now) {
+      if (existing.token!==req.token) return {status:req.action==='start'?409:404}
+      if (req.action==='read' || req.action==='start') return view(existing)
+      if (req.action==='unsubscribe') {
+        const next = {...existing,subscription:undefined,delivery:undefined}
+        return await save(next,existing) ? view(next) : {status:409}
+      }
+      if (existing.monitor.stopped) return {status:410}
+      if (req.action==='push-key') return {status:200,data:{publicKey:await push.publicKey()}}
+      if (existing.lastPush && now-existing.lastPush<30000) return {status:429}
+      const row = {...existing,subscription:req.subscription,lastPush:now,revision:(existing.revision??0)+1}
+      if (!await store.save(row,existing)) return {status:409}
+      return view(await deliver(row,{title:'Fog Mode alerts enabled',
+        body:existing.first.leg.label+' → '+existing.second.leg.label+' · Last check: '+existing.state}))
+    }
+    if (req.action!=='start') return {status:404}
     const {from,via,to} = req
     if (new Set([from,via,to]).size!==3 || req.first.id===req.second.id) return {status:400}
     const a = path(from,via,req.first.date)
@@ -115,7 +146,15 @@ export function createWatches(store:Store,reports:Reports,api=createApi()) {
     }
     await Promise.all(due.map(async old=>{
       const [a,b] = await Promise.all([refresh(old.first,'arrival'),refresh(old.second,'departure')])
-      await store.save(await evaluate(old,a,b,old),old)
+      const row = await evaluate(old,a,b,old)
+      row.revision = (old.revision??0)+1
+      // Only the worker which committed a new alert may send it.
+      if (!await store.save(row,old)) return
+      const notice = row.monitor.history[0]
+      if (row.subscription && notice && notice.at!==old.monitor.history[0]?.at) {
+        await deliver(row,{title:notice.title,body:row.second.leg.label+' at '+
+          row.first.leg.arrival.station+' · '+notice.detail})
+      }
     }))
     return due.length
   }

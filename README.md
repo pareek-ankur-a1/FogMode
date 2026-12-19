@@ -40,7 +40,7 @@ Run `npm run dev:aws` to use the local planner with the live Sydney API. This se
 
 1. Select a connection departing within 24 hours and choose your walking preference.
 2. Choose **Save for background checks**. The server checks both trains against the timetable. A saved journey appears above the planner.
-3. Close the tab for two or three minutes. Reopen the same site in the same browser profile and check **Last checked** and the alert history. Alerts are visible on return. Push delivery is pending.
+3. Optionally enable notifications. Close the tab for two or three minutes. Reopen the same site in the same browser profile and check **Last checked** and the alert history.
 4. Choose **Stop and remove** to delete the saved journey. Pausing the tab or changing its trains or walking preference leaves the saved journey unchanged. Remove and save again to replace it.
 
 The planner stores a random access token and slot number in local storage. Treat the token as private. Clearing browser storage loses access. The server stores the two train selections, walking preference, timing observations and up to ten alerts. Background checks do not collect GPS. A saved journey can use recent community reports from other riders.
@@ -48,6 +48,16 @@ The planner stores a random access token and slot number in local storage. Treat
 EventBridge Scheduler invokes the existing Lambda every minute, including when idle. It reads the dedicated Watches table, shares identical route requests within each run and uses the browser's assessment and alert rules. A conditional write prevents late results from overwriting newer checks or restoring deleted journeys. The background history starts when saved and may differ from this tab's earlier observations. Checks can be delayed. The panel flags checks older than three minutes.
 
 The public demo supports 16 saved journeys across all users, one per browser origin. It uses a bounded table scan each minute. This limit controls background work but does not prevent anonymous users from filling the slots. For larger deployments, partition work by due time and queue batches. Checks end on cancellation, confirmed departure or expiry, with a hard cutoff four hours after scheduled departure. Ended results remain readable for one hour after the final check, then DynamoDB TTL handles physical deletion.
+
+### Web Push notifications
+
+After saving a journey, choose **Enable notifications** and allow browser notifications. Use HTTPS or localhost. On iPhone, launch the site from the Home Screen. Enabling sends a confirmation with the last known state. New saved alerts can arrive with the tab closed. Selecting a notification opens the planner. The simulator never sends push messages.
+
+The browser's push endpoint and encryption keys are stored with the journey. Do not share them. Notifications can reveal train details on a lock screen. **Turn off notifications** detaches this journey while keeping background monitoring active. **Stop and remove** deletes the journey. Neither action revokes the site's browser permission. A message already in transit may still arrive. Clearing local storage alone does not stop server checks.
+
+Lambda sends encrypted Web Push through supported browser push services. Delivery is best effort. The browser, network or OS may delay or suppress alerts. Messages expire after 90 seconds at the provider. Failed sends leave the in-app history intact. Expired endpoints are removed on a 404 or 410 response. Re-enable to reconnect. No external notification is required to use the planner.
+
+For a new deployment, set the intended AWS profile and run `node scripts/setup-push.mjs` once before enabling notifications. This creates the Sydney SecureString parameter `/fog-mode/push` and preserves an existing signing key. The parameter is outside the stack and must be managed separately. The local API generates temporary keys. Use `npm run dev:aws` for persistent signing keys and server checks.
 
 ## Community tracking
 
@@ -123,7 +133,7 @@ The example starts with a seven-minute delay. The passenger has five minutes lef
 4. Select **Both trains updated** to restore official timing. Choose **First train outage** to try an eight-minute inbound delay.
 5. Cancel the connection. A confirmed cancellation takes precedence over uncertain timing.
 
-The simulator runs synthetic observations through the same estimator without using real GPS or posting reports. It uses a fixed clock and illustrative times and tracks. It does not generate journey alerts. Public frontend hosting and external notifications are pending.
+The simulator runs synthetic observations through the same estimator without using real GPS or posting reports. It uses a fixed clock and illustrative times and tracks. It does not generate journey alerts. Public frontend hosting is pending.
 
 ## Railway API
 

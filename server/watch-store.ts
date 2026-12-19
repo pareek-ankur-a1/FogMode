@@ -18,9 +18,10 @@ export function watchStore(TableName:string,db=DynamoDBDocumentClient.from(new D
         // Prevent a late worker from reviving a stopped or replaced journey.
         await db.send(new PutCommand({TableName,Item:JSON.parse(JSON.stringify(row)),
           ...previous ? {
-            ConditionExpression:'#token = :token AND checked = :checked',
-            ExpressionAttributeNames:{'#token':'token'},
-            ExpressionAttributeValues:{':token':previous.token,':checked':previous.checked}
+            ConditionExpression:'#token = :token AND checked = :checked AND '+
+              '(attribute_not_exists(#rev) OR #rev = :rev)',
+            ExpressionAttributeNames:{'#token':'token','#rev':'revision'},
+            ExpressionAttributeValues:{':token':previous.token,':checked':previous.checked,':rev':previous.revision??0}
           } : {
             ConditionExpression:'attribute_not_exists(slot) OR expiresAt <= :now',
             ExpressionAttributeValues:{':now':Math.floor(Date.now()/1000)}

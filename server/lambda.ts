@@ -2,6 +2,7 @@ import { createDispatch } from './dispatch.ts'
 import { dynamoReports } from './dynamo.ts'
 import { createWatches } from './watch.ts'
 import { watchStore } from './watch-store.ts'
+import { createPush } from './push.ts'
 
 type HttpApiEvent = {
   rawPath:string
@@ -27,7 +28,7 @@ function setup() {
   const journeys = process.env.FOG_WATCH_TABLE
   if (!table || !journeys) throw new Error('Missing Lambda table configuration')
   const reports = dynamoReports(table)
-  const watches = createWatches(watchStore(journeys),reports)
+  const watches = createWatches(watchStore(journeys),reports,undefined,createPush(process.env.FOG_PUSH_PARAMETER))
   return {tick:watches.tick,http:createHandler(createDispatch(reports,undefined,watches))}
 }
 let active:ReturnType<typeof setup> | undefined

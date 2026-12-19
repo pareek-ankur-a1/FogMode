@@ -5,6 +5,7 @@ import { localDate, time } from './journey'
 
 type Key = {slot:number,token:string}
 type Status = {
+  notifications:boolean,delivery?:'accepted'|'expired'|'failed'
   checked:number, state:string, stopped?:string, history:Monitor['history'],
   via:string, first:string, second:string, departure:number, preference:string|number
 }
@@ -22,21 +23,45 @@ function leg(item:Selection) {
   return {id:item.leg.id,date:new URL(item.path,location.origin).searchParams.get('date')}
 }
 
+const supported = window.isSecureContext && 'serviceWorker' in navigator &&
+  'PushManager' in window && 'Notification' in window
+
+async function subscribe(key:Key) {
+  if (await Notification.requestPermission()!=='granted')
+    throw new Error('Notifications are off. Allow them in site settings to try again.')
+  const response = await send({...key,action:'push-key'})
+  if (!response.ok) throw new Error('Push service unavailable. Try again shortly.')
+  const {publicKey} = await response.json()
+  const bytes = Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))
+  await navigator.serviceWorker.register('/push-sw.js')
+  const {pushManager} = await navigator.serviceWorker.ready
+  let current = await pushManager.getSubscription()
+  const oldKey = current?.options.applicationServerKey
+  if (current && (!oldKey || !bytes.every((b,i)=>new Uint8Array(oldKey)[i]===b))) {
+    await current.unsubscribe()
+    current = null
+  }
+  const sub = current ?? await pushManager.subscribe({applicationServerKey:bytes,userVisibleOnly:true})
+  return send({...key,action:'subscribe',subscription:{endpoint:sub.endpoint,keys:sub.toJSON().keys}})
+}
+
 export function Background({children}:{children:ReactNode}) {
   const [key,setKey] = useState(saved)
   const [status,setStatus] = useState<Status>()
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
+  const [pushMessage,setPushMessage] = useState('')
   const [now,setNow] = useState(Date.now)
   function forget() {
     localStorage.removeItem(name)
     setKey(null)
     setStatus(undefined)
+    setPushMessage('')
     setError('')
   }
   useEffect(()=>{
     function sync(e:StorageEvent) {
-      if (e.key===name) { setKey(saved()); setStatus(undefined); setError('') }
+      if (e.key===name) { setKey(saved()); setStatus(undefined); setError(''); setPushMessage('') }
     }
     window.addEventListener('storage',sync)
     return ()=>window.removeEventListener('storage',sync)
@@ -95,6 +120,22 @@ export function Background({children}:{children:ReactNode}) {
       forget()
     } catch {setError('Removal failed. Try again.')} finally {setBusy(false)}
   }
+  async function togglePush(enable:boolean) {
+    if (!key) return
+    setBusy(true)
+    setPushMessage('')
+    try {
+      const response = await (enable ? subscribe(key) : send({...key,action:'unsubscribe'}))
+      if (response.status===429) return setPushMessage('Wait 30 seconds before trying again.')
+      if (!response.ok) throw Error()
+      const next:Status = await response.json()
+      setStatus(next)
+      if (!enable) setPushMessage('Notifications turned off for this journey.')
+    } catch (err) {
+      setPushMessage(err instanceof Error && err.message.startsWith('Notifications are off') ?
+        err.message : 'Could not change notifications. Check browser permissions and try again.')
+    } finally {setBusy(false)}
+  }
   return <Context.Provider value={{start,locked:!!key || busy,error}}>
     {key && <article><section className="notices">
       <div className="bar">
@@ -105,6 +146,20 @@ export function Background({children}:{children:ReactNode}) {
         <h3>{status.first} → {status.second} at {status.via}</h3>
         <p>{localDate(status.departure)} · {time(status.departure)} · Walk {typeof status.preference==='number'?status.preference+' min':status.preference}</p>
         <p role="status"><strong>{status.stopped ?? (now-status.checked>180000?'Check overdue':status.state)}</strong> · Last checked {time(status.checked)}</p>
+        {!status.stopped && <div className="walk-settings">
+          <div><small>Browser notifications</small>
+            <p>{!supported ? 'Use a supported browser on HTTPS or localhost. On iPhone, open the app from your Home Screen.' :
+              Notification.permission==='denied' ? 'Notifications blocked in browser settings. In-app alerts still work.' :
+              status.delivery==='expired' ? 'Subscription expired. Enable again to reconnect.' :
+              status.delivery==='failed' ? 'Last push failed. Check the alerts below.' :
+              status.notifications ? 'Enabled for new journey alerts, even with this tab closed.' :
+              'Enable to send a confirmation and new journey alerts. Train details may appear on your lock screen.'}</p>
+            {pushMessage && <p role="status">{pushMessage}</p>}
+          </div>
+          {supported && !status.notifications && Notification.permission!=='denied' &&
+            <button className="primary" disabled={busy} onClick={()=>togglePush(true)}>Enable notifications</button>}
+          {status.notifications && <button disabled={busy} onClick={()=>togglePush(false)}>Turn off notifications</button>}
+        </div>}
         {status.history.map((notice,i)=><div className="notice" key={notice.at+'-'+i}>
           <time>{time(notice.at)}</time><div><strong>{notice.title}</strong><p>{notice.detail}</p></div>
         </div>)}
@@ -122,7 +177,7 @@ export function SaveJourney(trip:Trip) {
   return <div className="walk-settings">
     <div><small>Background checks</small>
       <p>Save these trains and walking preference for server checks after closing the tab.
-        Return in this browser for alerts. No push notifications yet.</p>
+        Return in this browser for alerts or enable notifications after saving.</p>
       <p>Pausing or changing this trip leaves the saved journey unchanged.</p>
     </div>
     {context.locked ? <p>Manage the saved journey above.</p> : <>

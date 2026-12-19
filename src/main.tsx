@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { initial, simulate } from './simulation'
 import { Planner } from './Planner'
@@ -8,6 +8,16 @@ import './planner.css'
 
 function App() {
   const [simulation, switchMode] = useState(false)
+  useEffect(()=>{
+    function open(event:MessageEvent) {
+      if (event.data==='open-journey') {
+        switchMode(false)
+        window.scrollTo(0,0)
+      }
+    }
+    navigator.serviceWorker?.addEventListener('message',open)
+    return ()=>navigator.serviceWorker?.removeEventListener('message',open)
+  },[])
   return <>
     <header><div className="wrap bar">
       <strong className="brand"><span className="mark">≋</span> Fog Mode</strong>
